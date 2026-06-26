@@ -8,6 +8,10 @@ import {
   getDownloadUrl,
 } from '../api/resumeApi.js';
 import { useAuthStore } from '../api/authStore.js';
+import { useToast } from '../context/ToastContext.jsx';
+import PageHeader from '../components/PageHeader.jsx';
+import StatCard from '../components/StatCard.jsx';
+import EmptyState from '../components/EmptyState.jsx';
 
 // ─── Helpers ────────────────────────────────────────────────────────────────
 const formatFileSize = (bytes) => {
@@ -28,21 +32,21 @@ const formatDate = (date) => {
 
 const getFileIcon = (mimetype) => {
   if (!mimetype) return 'bi-file-earmark';
-  if (mimetype.includes('pdf')) return 'bi-file-earmark-pdf-fill';
-  return 'bi-file-earmark-word-fill';
+  if (mimetype.includes('pdf')) return 'bi-file-earmark-pdf';
+  return 'bi-file-earmark-word';
 };
 
 const getFileColor = (mimetype) => {
-  if (!mimetype) return '#6366f1';
-  if (mimetype.includes('pdf')) return '#ef4444';
-  return '#3b82f6';
+  if (!mimetype) return 'var(--accent-color)';
+  if (mimetype.includes('pdf')) return 'var(--bs-danger)';
+  return 'var(--bs-primary)';
 };
 
-const getScoreBadge = (score) => {
-  if (score === null || score === undefined) return { label: 'Not analyzed', cls: 'bg-secondary' };
-  if (score >= 80) return { label: `${score}/100`, cls: 'bg-success' };
-  if (score >= 60) return { label: `${score}/100`, cls: 'bg-warning text-dark' };
-  return { label: `${score}/100`, cls: 'bg-danger' };
+const getScoreBadgeClass = (score) => {
+  if (score === null || score === undefined) return 'bg-secondary-subtle text-secondary border border-secondary-subtle';
+  if (score >= 80) return 'bg-success-subtle text-success border border-success-subtle';
+  if (score >= 60) return 'bg-warning-subtle text-warning border border-warning-subtle';
+  return 'bg-danger-subtle text-danger border border-danger-subtle';
 };
 
 // ─── Upload Zone ─────────────────────────────────────────────────────────────
@@ -75,21 +79,21 @@ const UploadZone = ({ onUpload, uploading }) => {
   };
 
   return (
-    <div className="card glass-card mb-4">
+    <div className="card p-3 mb-4">
       <div className="d-flex align-items-center gap-2 mb-3">
-        <div
-          className="d-flex align-items-center justify-content-center rounded-3"
-          style={{ width: '40px', height: '40px', background: 'rgba(99,102,241,0.15)', color: 'var(--accent-color)' }}
+        <div 
+          className="d-flex align-items-center justify-content-center rounded-3 bg-primary-subtle text-primary"
+          style={{ width: '36px', height: '36px' }}
         >
-          <i className="bi bi-cloud-upload-fill fs-5"></i>
+          <i className="bi bi-cloud-arrow-up fs-5"></i>
         </div>
         <div>
-          <h5 className="fw-bold text-color-primary m-0">Upload Resume</h5>
-          <p className="text-color-muted small m-0">PDF, DOC, DOCX up to 5MB</p>
+          <h6 className="fw-bold text-color-primary m-0">Upload Resume Asset</h6>
+          <p className="text-color-secondary small m-0" style={{ fontSize: '0.75rem' }}>PDF, DOC, DOCX up to 5MB</p>
         </div>
       </div>
 
-      {/* Drop Zone */}
+      {/* Drag & Drop Area */}
       <div
         onDragOver={(e) => { e.preventDefault(); setDragOver(true); }}
         onDragLeave={() => setDragOver(false)}
@@ -97,36 +101,36 @@ const UploadZone = ({ onUpload, uploading }) => {
         onClick={() => !selectedFile && fileInputRef.current?.click()}
         className="d-flex flex-column align-items-center justify-content-center rounded-3 border-2 mb-3 position-relative"
         style={{
-          minHeight: '140px',
-          border: `2px dashed ${dragOver ? 'var(--accent-color)' : 'rgba(255,255,255,0.15)'}`,
-          background: dragOver ? 'rgba(99,102,241,0.08)' : 'rgba(255,255,255,0.02)',
+          minHeight: '120px',
+          border: `2px dashed ${dragOver ? 'var(--bs-primary)' : 'var(--bs-border-color)'}`,
+          backgroundColor: dragOver ? 'var(--bs-primary-bg-subtle)' : 'var(--bs-body-bg)',
           cursor: selectedFile ? 'default' : 'pointer',
-          transition: 'all 0.2s ease',
+          transition: 'all 0.15s ease-in-out',
         }}
       >
         {selectedFile ? (
           <div className="d-flex align-items-center gap-3 px-4 py-2 w-100">
-            <i
+            <i 
               className={`bi ${getFileIcon(selectedFile.type)} fs-2`}
               style={{ color: getFileColor(selectedFile.type) }}
             ></i>
-            <div className="flex-grow-1 overflow-hidden">
-              <div className="text-color-primary fw-semibold text-truncate">{selectedFile.name}</div>
-              <div className="text-color-muted small">{formatFileSize(selectedFile.size)}</div>
+            <div className="flex-grow-1 overflow-hidden text-start">
+              <div className="text-color-primary fw-semibold text-truncate small">{selectedFile.name}</div>
+              <div className="text-color-muted small" style={{ fontSize: '0.75rem' }}>{formatFileSize(selectedFile.size)}</div>
             </div>
             <button
-              className="btn btn-sm btn-outline-danger rounded-circle"
+              className="btn btn-sm btn-outline-danger rounded-circle p-0 d-flex align-items-center justify-content-center"
               onClick={(e) => { e.stopPropagation(); setSelectedFile(null); setName(''); }}
-              style={{ width: '32px', height: '32px', padding: 0 }}
+              style={{ width: '28px', height: '28px' }}
             >
               <i className="bi bi-x"></i>
             </button>
           </div>
         ) : (
-          <div className="text-center py-3">
-            <i className="bi bi-cloud-arrow-up fs-1 text-color-muted mb-2 d-block"></i>
-            <p className="text-color-secondary mb-1 fw-medium">Drag & drop your resume here</p>
-            <p className="text-color-muted small mb-0">or click to browse</p>
+          <div className="text-center py-2">
+            <i className="bi bi-file-earmark-arrow-up fs-2 text-color-muted mb-1 d-block"></i>
+            <p className="text-color-primary mb-0 fw-medium small">Drag and drop your resume file here</p>
+            <p className="text-color-muted small mb-0" style={{ fontSize: '0.72rem' }}>or click to browse local files</p>
           </div>
         )}
         <input
@@ -139,41 +143,33 @@ const UploadZone = ({ onUpload, uploading }) => {
       </div>
 
       {selectedFile && (
-        <div className="row g-3">
+        <div className="row g-2 align-items-end">
           <div className="col-12 col-md-5">
-            <label className="form-label text-color-secondary small fw-semibold">Resume Name</label>
+            <label className="form-label text-color-secondary small fw-medium mb-1">Resume Label</label>
             <input
               type="text"
-              className="form-control bg-transparent border-theme text-color-primary"
-              placeholder="e.g. Google SWE Resume"
+              className="form-control form-glass"
+              placeholder="e.g. Full Stack Developer Resume"
               value={name}
               onChange={(e) => setName(e.target.value)}
-              style={{ '--bs-border-color': 'rgba(255,255,255,0.15)' }}
             />
           </div>
           <div className="col-12 col-md-5">
-            <label className="form-label text-color-secondary small fw-semibold">Tags (comma-separated)</label>
+            <label className="form-label text-color-secondary small fw-medium mb-1">Tags (comma-separated)</label>
             <input
               type="text"
-              className="form-control bg-transparent border-theme text-color-primary"
-              placeholder="e.g. tech, backend, 2024"
+              className="form-control form-glass"
+              placeholder="e.g. react, node, 2026"
               value={tags}
               onChange={(e) => setTags(e.target.value)}
-              style={{ '--bs-border-color': 'rgba(255,255,255,0.15)' }}
             />
           </div>
-          <div className="col-12 col-md-2 d-flex align-items-end">
+          <div className="col-12 col-md-2">
             <button
-              className="btn w-100 fw-semibold"
+              className="btn btn-primary w-100 fw-medium"
               onClick={handleSubmit}
               disabled={uploading || !name.trim()}
-              style={{
-                background: 'var(--accent-gradient)',
-                border: 'none',
-                color: 'white',
-                borderRadius: '10px',
-                height: '38px',
-              }}
+              style={{ height: '34px', fontSize: '0.82rem' }}
             >
               {uploading ? (
                 <span className="spinner-border spinner-border-sm" role="status"></span>
@@ -196,88 +192,94 @@ const AiAnalysisPanel = ({ resume, onClose }) => {
 
   const strokeDasharray = 2 * Math.PI * 40;
   const strokeDashoffset = strokeDasharray * (1 - scorePct / 100);
-  const scoreColor = score >= 80 ? '#10b981' : score >= 60 ? '#f59e0b' : '#ef4444';
+  const scoreColor = score >= 80 ? 'var(--bs-success)' : score >= 60 ? 'var(--bs-warning)' : 'var(--bs-danger)';
 
   return (
-    <div
-      className="card glass-card"
-      style={{ borderColor: 'rgba(99,102,241,0.3)', borderWidth: '1px', borderStyle: 'solid' }}
-    >
+    <div className="card border-theme bg-surface shadow-sm p-3">
       {/* Header */}
-      <div className="d-flex justify-content-between align-items-center mb-4">
+      <div className="d-flex justify-content-between align-items-center mb-3 pb-3 border-bottom border-theme">
         <div className="d-flex align-items-center gap-2">
-          <div
-            className="d-flex align-items-center justify-content-center rounded-3"
-            style={{ width: '36px', height: '36px', background: 'rgba(99,102,241,0.15)', color: 'var(--accent-color)' }}
+          <div 
+            className="d-flex align-items-center justify-content-center rounded-3 bg-primary-subtle text-primary"
+            style={{ width: '32px', height: '32px' }}
           >
             <i className="bi bi-stars"></i>
           </div>
           <div>
-            <h6 className="fw-bold text-color-primary m-0">AI Analysis</h6>
-            <p className="text-color-muted small m-0">{resume.name}</p>
+            <h6 className="fw-bold text-color-primary m-0" style={{ fontSize: '0.9rem' }}>AI Feedback</h6>
+            <p className="text-color-muted small m-0" style={{ fontSize: '0.72rem' }}>{resume.name}</p>
           </div>
         </div>
-        <button className="btn btn-sm text-color-muted" onClick={onClose}>
+        <button className="btn btn-sm text-color-muted p-0 border-0" onClick={onClose}>
           <i className="bi bi-x-lg"></i>
         </button>
       </div>
 
       {score !== null && score !== undefined ? (
         <>
-          {/* Score Ring */}
-          <div className="d-flex align-items-center gap-4 mb-4 p-3 rounded-3" style={{ background: 'rgba(255,255,255,0.03)' }}>
-            <svg width="100" height="100" viewBox="0 0 100 100" style={{ transform: 'rotate(-90deg)' }}>
-              <circle cx="50" cy="50" r="40" fill="none" stroke="rgba(255,255,255,0.05)" strokeWidth="10" />
+          {/* Score Info Ring */}
+          <div className="d-flex align-items-center gap-4 mb-3 p-3 rounded-3 bg-body-secondary">
+            <svg width="80" height="80" viewBox="0 0 100 100" style={{ transform: 'rotate(-90deg)', flexShrink: 0 }}>
+              <circle cx="50" cy="50" r="40" fill="none" stroke="var(--border-color)" strokeWidth="8" />
               <circle
-                cx="50" cy="50" r="40" fill="none"
+                cx="50"
+                cy="50"
+                r="40"
+                fill="none"
                 stroke={scoreColor}
-                strokeWidth="10"
+                strokeWidth="8"
                 strokeDasharray={strokeDasharray}
                 strokeDashoffset={strokeDashoffset}
                 strokeLinecap="round"
-                style={{ transition: 'stroke-dashoffset 1s ease' }}
+                style={{ transition: 'stroke-dashoffset 0.8s ease' }}
               />
             </svg>
             <div>
-              <div className="fs-1 fw-bold" style={{ color: scoreColor }}>{score}</div>
-              <div className="text-color-muted small">ATS Score / 100</div>
-              <div className="text-color-secondary small mt-1">
-                {score >= 80 ? '🎉 Excellent!' : score >= 60 ? '👍 Good — room to improve' : '⚠️ Needs work'}
+              <div className="h3 fw-bold mb-0" style={{ color: scoreColor, letterSpacing: '-0.02em' }}>{score}</div>
+              <div className="text-color-muted small fw-medium" style={{ fontSize: '0.75rem', textTransform: 'uppercase' }}>ATS Score / 100</div>
+              <div className="text-color-secondary small mt-0.5">
+                {score >= 80 ? '🎉 Ready to apply!' : score >= 60 ? '👍 Good - minor improvements' : '⚠️ Needs formatting work'}
               </div>
             </div>
           </div>
 
-          {/* Review */}
+          {/* Assessment Review Text */}
           {resume.aiReview && (
             <div className="mb-3">
-              <h6 className="text-color-secondary small fw-bold mb-2 text-uppercase letter-spacing-1">Overall Assessment</h6>
-              <p className="text-color-primary small lh-base" style={{ lineHeight: '1.7' }}>{resume.aiReview}</p>
+              <span className="text-uppercase text-color-muted fw-bold d-block mb-1.5" style={{ fontSize: '0.65rem', letterSpacing: '0.05em' }}>
+                Overall Assessment
+              </span>
+              <p className="text-color-secondary small mb-0" style={{ lineHeight: '1.6', fontSize: '0.8rem' }}>{resume.aiReview}</p>
             </div>
           )}
 
-          {/* Suggestions */}
+          {/* Suggestions List */}
           {resume.aiSuggestions?.length > 0 && (
             <div className="mb-3">
-              <h6 className="text-color-secondary small fw-bold mb-2 text-uppercase">Suggestions</h6>
-              <ul className="list-unstyled d-flex flex-column gap-2">
+              <span className="text-uppercase text-color-muted fw-bold d-block mb-1.5" style={{ fontSize: '0.65rem', letterSpacing: '0.05em' }}>
+                Suggestions & Improvements
+              </span>
+              <ul className="list-unstyled d-flex flex-column gap-2 mb-0">
                 {resume.aiSuggestions.map((s, i) => (
                   <li key={i} className="d-flex align-items-start gap-2">
-                    <i className="bi bi-lightbulb-fill text-warning mt-1" style={{ fontSize: '0.75rem' }}></i>
-                    <span className="text-color-secondary small">{s}</span>
+                    <i className="bi bi-lightbulb text-warning mt-0.5" style={{ fontSize: '0.85rem' }}></i>
+                    <span className="text-color-secondary small" style={{ fontSize: '0.78rem' }}>{s}</span>
                   </li>
                 ))}
               </ul>
             </div>
           )}
 
-          {/* Keywords & Skills */}
-          <div className="row g-3">
+          {/* Keyword tags */}
+          <div className="row g-2">
             {resume.atsKeywords?.length > 0 && (
               <div className="col-12">
-                <h6 className="text-color-secondary small fw-bold mb-2 text-uppercase">ATS Keywords</h6>
-                <div className="d-flex flex-wrap gap-2">
+                <span className="text-uppercase text-color-muted fw-bold d-block mb-1.5" style={{ fontSize: '0.65rem', letterSpacing: '0.05em' }}>
+                  ATS Keywords
+                </span>
+                <div className="d-flex flex-wrap gap-1">
                   {resume.atsKeywords.map((kw, i) => (
-                    <span key={i} className="badge" style={{ background: 'rgba(99,102,241,0.15)', color: 'var(--accent-color)', border: '1px solid rgba(99,102,241,0.3)', borderRadius: '20px', padding: '4px 10px' }}>
+                    <span key={i} className="badge bg-body-secondary text-color-secondary border border-theme" style={{ fontSize: '0.68rem', padding: '3px 6px' }}>
                       {kw}
                     </span>
                   ))}
@@ -285,11 +287,13 @@ const AiAnalysisPanel = ({ resume, onClose }) => {
               </div>
             )}
             {resume.extractedSkills?.length > 0 && (
-              <div className="col-12">
-                <h6 className="text-color-secondary small fw-bold mb-2 text-uppercase">Detected Skills</h6>
-                <div className="d-flex flex-wrap gap-2">
+              <div className="col-12 mt-3">
+                <span className="text-uppercase text-color-muted fw-bold d-block mb-1.5" style={{ fontSize: '0.65rem', letterSpacing: '0.05em' }}>
+                  Extracted Skills
+                </span>
+                <div className="d-flex flex-wrap gap-1">
                   {resume.extractedSkills.map((sk, i) => (
-                    <span key={i} className="badge" style={{ background: 'rgba(16,185,129,0.12)', color: '#10b981', border: '1px solid rgba(16,185,129,0.3)', borderRadius: '20px', padding: '4px 10px' }}>
+                    <span key={i} className="badge bg-body-secondary text-color-secondary border border-theme" style={{ fontSize: '0.68rem', padding: '3px 6px' }}>
                       {sk}
                     </span>
                   ))}
@@ -299,38 +303,39 @@ const AiAnalysisPanel = ({ resume, onClose }) => {
           </div>
 
           {resume.lastAiAnalysis && (
-            <p className="text-color-muted small mt-3 mb-0">
+            <p className="text-color-muted small mt-4 pt-2 border-top border-theme mb-0 text-end" style={{ fontSize: '0.7rem' }}>
               <i className="bi bi-clock me-1"></i>
-              Last analyzed: {formatDate(resume.lastAiAnalysis)}
+              Analyzed {formatDate(resume.lastAiAnalysis)}
             </p>
           )}
         </>
       ) : (
         <div className="text-center py-4">
-          <i className="bi bi-robot fs-1 text-color-muted d-block mb-3"></i>
-          <p className="text-color-secondary">No AI analysis yet.</p>
-          <p className="text-color-muted small">Click "Analyze" on any resume card to get your ATS score, suggestions, and keyword recommendations.</p>
+          <i className="bi bi-robot fs-1 text-color-muted d-block mb-2"></i>
+          <p className="text-color-secondary small fw-medium mb-1">No AI feedback yet</p>
+          <p className="text-color-muted small mb-0" style={{ fontSize: '0.72rem', maxWidth: '240px', margin: '0 auto' }}>
+            Click "Analyze" on any resume below to parse content and get your ATS score.
+          </p>
         </div>
       )}
     </div>
   );
 };
 
-// ─── Resume Card ──────────────────────────────────────────────────────────────
+// ─── Resume Card Component ────────────────────────────────────────────────────
 const ResumeCard = ({ resume, isSelected, onSelect, onRename, onDelete, onAnalyze, onSetDefault, analyzing, accessToken }) => {
   const [showMenu, setShowMenu] = useState(false);
   const [editingName, setEditingName] = useState(false);
   const [nameVal, setNameVal] = useState(resume.name);
   const menuRef = useRef(null);
 
-  // Close menu on outside click
   useEffect(() => {
     const handler = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setShowMenu(false); };
     document.addEventListener('mousedown', handler);
     return () => document.removeEventListener('mousedown', handler);
   }, []);
 
-  const scoreBadge = getScoreBadge(resume.aiScore);
+  const scoreBadgeClass = getScoreBadgeClass(resume.aiScore);
 
   const handleNameSave = () => {
     if (nameVal.trim() && nameVal !== resume.name) onRename(resume._id, nameVal.trim());
@@ -353,95 +358,88 @@ const ResumeCard = ({ resume, isSelected, onSelect, onRename, onDelete, onAnalyz
 
   return (
     <div
-      className={`glass-panel border-theme p-3 rounded-3 position-relative`}
+      className={`card p-3 border shadow-sm ${isSelected ? 'border-primary' : 'border-theme'}`}
       style={{
         cursor: 'pointer',
-        border: isSelected ? '1.5px solid var(--accent-color)' : '1px solid rgba(255,255,255,0.08)',
-        transition: 'all 0.2s ease',
-        background: isSelected ? 'rgba(99,102,241,0.05)' : 'rgba(255,255,255,0.02)',
+        backgroundColor: isSelected ? 'var(--bs-primary-bg-subtle)' : 'var(--bs-card-bg)',
       }}
       onClick={() => onSelect(resume)}
     >
-      {/* Default Badge */}
+      {/* Default Indicator Badge */}
       {resume.isDefault && (
         <span
-          className="position-absolute badge"
-          style={{
-            top: '10px',
-            right: '40px',
-            background: 'rgba(16,185,129,0.15)',
-            color: '#10b981',
-            border: '1px solid rgba(16,185,129,0.3)',
-            borderRadius: '20px',
-            fontSize: '0.7rem',
-          }}
+          className="position-absolute badge bg-success-subtle text-success border border-success-subtle rounded-pill"
+          style={{ top: '12px', right: '40px', fontSize: '0.68rem', padding: '2px 8px' }}
         >
-          <i className="bi bi-star-fill me-1"></i>Default
+          <i className="bi bi-star-fill me-1" style={{ fontSize: '0.62rem' }}></i>Default
         </span>
       )}
 
-      {/* Menu Button */}
+      {/* Menu Button Trigger */}
       <div className="position-absolute" style={{ top: '8px', right: '8px' }} ref={menuRef}>
         <button
-          className="btn btn-sm text-color-muted p-1"
+          className="btn btn-sm text-color-muted p-0 border-0"
           onClick={(e) => { e.stopPropagation(); setShowMenu(!showMenu); }}
-          style={{ lineHeight: 1, width: '28px', height: '28px' }}
+          style={{ width: '24px', height: '24px' }}
         >
           <i className="bi bi-three-dots-vertical"></i>
         </button>
         {showMenu && (
-          <div
-            className="position-absolute rounded-3 py-1 shadow-lg"
-            style={{
-              right: 0,
-              top: '32px',
-              zIndex: 100,
-              minWidth: '170px',
-              background: 'var(--bg-card)',
-              border: '1px solid rgba(255,255,255,0.12)',
-              backdropFilter: 'blur(20px)',
-            }}
+          <ul 
+            className="dropdown-menu show dropdown-menu-end border border-theme shadow p-1 mt-1 position-absolute" 
+            style={{ right: 0, top: '100%', zIndex: 1020, fontSize: '0.8rem' }}
             onClick={(e) => e.stopPropagation()}
           >
-            {[
-              { icon: 'bi-pencil', label: 'Rename', action: () => { setEditingName(true); setShowMenu(false); } },
-              { icon: 'bi-star', label: resume.isDefault ? 'Remove Default' : 'Set as Default', action: () => { onSetDefault(resume._id, !resume.isDefault); setShowMenu(false); } },
-              { icon: 'bi-stars', label: 'AI Analyze', action: () => { onAnalyze(resume._id); setShowMenu(false); } },
-              { icon: 'bi-download', label: 'Download', action: () => { handleDownload(); setShowMenu(false); } },
-              { icon: 'bi-trash', label: 'Delete', action: () => { onDelete(resume._id); setShowMenu(false); }, danger: true },
-            ].map((item, i) => (
-              <button
-                key={i}
-                className={`btn btn-sm w-100 text-start px-3 py-2 d-flex align-items-center gap-2 ${item.danger ? 'text-danger' : 'text-color-secondary'}`}
-                style={{ borderRadius: 0, fontSize: '0.875rem', background: 'none', border: 'none' }}
-                onClick={item.action}
-              >
-                <i className={`bi ${item.icon}`}></i>
-                {item.label}
+            <li>
+              <button className="dropdown-item rounded py-1.5" onClick={() => { setEditingName(true); setShowMenu(false); }}>
+                <i className="bi bi-pencil me-2"></i> Rename Label
               </button>
-            ))}
-          </div>
+            </li>
+            <li>
+              <button className="dropdown-item rounded py-1.5" onClick={() => { onSetDefault(resume._id, !resume.isDefault); setShowMenu(false); }}>
+                <i className="bi bi-star me-2"></i> {resume.isDefault ? 'Remove Default' : 'Set as Default'}
+              </button>
+            </li>
+            <li>
+              <button className="dropdown-item rounded py-1.5" onClick={() => { onAnalyze(resume._id); setShowMenu(false); }}>
+                <i className="bi bi-stars me-2"></i> AI Analyze ATS
+              </button>
+            </li>
+            <li>
+              <button className="dropdown-item rounded py-1.5" onClick={() => { handleDownload(); setShowMenu(false); }}>
+                <i className="bi bi-download me-2"></i> Download File
+              </button>
+            </li>
+            <li>
+              <hr className="dropdown-divider border-theme my-1" />
+            </li>
+            <li>
+              <button className="dropdown-item text-danger rounded py-1.5" onClick={() => { onDelete(resume._id); setShowMenu(false); }}>
+                <i className="bi bi-trash me-2"></i> Delete File
+              </button>
+            </li>
+          </ul>
         )}
       </div>
 
-      {/* File Icon */}
+      {/* Main Info */}
       <div className="d-flex align-items-center gap-3 mb-3 pe-5">
         <div
           className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
           style={{
-            width: '52px',
-            height: '52px',
-            background: `${getFileColor(resume.mimetype)}15`,
+            width: '44px',
+            height: '44px',
+            backgroundColor: `${getFileColor(resume.mimetype)}15`,
             color: getFileColor(resume.mimetype),
           }}
         >
-          <i className={`bi ${getFileIcon(resume.mimetype)} fs-3`}></i>
+          <i className={`bi ${getFileIcon(resume.mimetype)} fs-4`}></i>
         </div>
-        <div className="flex-grow-1 overflow-hidden">
+        <div className="flex-grow-1 overflow-hidden text-start">
           {editingName ? (
             <input
               type="text"
-              className="form-control form-control-sm bg-transparent border-theme text-color-primary"
+              className="form-control form-control-sm form-glass"
               value={nameVal}
               autoFocus
               onChange={(e) => setNameVal(e.target.value)}
@@ -450,23 +448,23 @@ const ResumeCard = ({ resume, isSelected, onSelect, onRename, onDelete, onAnalyz
               onClick={(e) => e.stopPropagation()}
             />
           ) : (
-            <div className="text-color-primary fw-semibold text-truncate" style={{ fontSize: '0.95rem' }}>
+            <div className="text-color-primary fw-semibold text-truncate" style={{ fontSize: '0.88rem' }}>
               {resume.name}
             </div>
           )}
-          <div className="text-color-muted small text-truncate">{resume.originalName}</div>
+          <div className="text-color-muted small text-truncate" style={{ fontSize: '0.75rem' }}>{resume.originalName}</div>
         </div>
       </div>
 
-      {/* Meta Info */}
-      <div className="d-flex flex-wrap gap-2 align-items-center">
-        <span className="text-color-muted" style={{ fontSize: '0.75rem' }}>
+      {/* Meta Specs */}
+      <div className="d-flex flex-wrap gap-2.5 align-items-center text-color-muted" style={{ fontSize: '0.74rem' }}>
+        <span>
           <i className="bi bi-calendar3 me-1"></i>{formatDate(resume.createdAt)}
         </span>
-        <span className="text-color-muted" style={{ fontSize: '0.75rem' }}>
+        <span>
           <i className="bi bi-hdd me-1"></i>{formatFileSize(resume.size)}
         </span>
-        <span className="text-color-muted" style={{ fontSize: '0.75rem' }}>
+        <span>
           <i className="bi bi-layers me-1"></i>v{resume.version}
         </span>
       </div>
@@ -477,14 +475,8 @@ const ResumeCard = ({ resume, isSelected, onSelect, onRename, onDelete, onAnalyz
           {resume.tags.map((tag, i) => (
             <span
               key={i}
-              style={{
-                fontSize: '0.7rem',
-                padding: '2px 8px',
-                borderRadius: '20px',
-                background: 'rgba(168,85,247,0.12)',
-                color: '#a855f7',
-                border: '1px solid rgba(168,85,247,0.25)',
-              }}
+              className="badge bg-body-secondary text-color-secondary border border-theme"
+              style={{ fontSize: '0.68rem', padding: '2px 6px' }}
             >
               #{tag}
             </span>
@@ -492,24 +484,25 @@ const ResumeCard = ({ resume, isSelected, onSelect, onRename, onDelete, onAnalyz
         </div>
       )}
 
-      {/* ATS Score */}
-      <div className="d-flex align-items-center justify-content-between mt-3 pt-2" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-        <span className={`badge ${scoreBadge.cls}`} style={{ fontSize: '0.75rem' }}>
-          <i className="bi bi-robot me-1"></i>{scoreBadge.label}
+      {/* Footer Analysis Controls */}
+      <div className="d-flex align-items-center justify-content-between mt-3 pt-2 border-top border-theme" style={{ fontSize: '0.75rem' }}>
+        <span className={`badge ${scoreBadgeClass}`} style={{ fontSize: '0.7rem' }}>
+          <i className="bi bi-robot me-1"></i>
+          {resume.aiScore !== null && resume.aiScore !== undefined ? `${resume.aiScore}/100` : 'Not analyzed'}
         </span>
+        
         {analyzing ? (
-          <span className="text-color-muted small">
-            <span className="spinner-border spinner-border-sm me-1" style={{ width: '12px', height: '12px' }}></span>
-            Analyzing...
+          <span className="text-color-muted small d-flex align-items-center gap-1">
+            <span className="spinner-border spinner-border-sm" style={{ width: '10px', height: '10px' }} role="status"></span>
+            <span>Analyzing...</span>
           </span>
         ) : (
           <button
-            className="btn btn-sm text-color-muted p-0"
+            className="btn btn-sm btn-link text-color-secondary p-0 text-decoration-none"
             onClick={(e) => { e.stopPropagation(); onAnalyze(resume._id); }}
             style={{ fontSize: '0.75rem' }}
-            title="Run AI Analysis"
           >
-            <i className="bi bi-stars me-1"></i>
+            <i className="bi bi-stars me-1 text-primary"></i>
             {resume.aiScore !== null && resume.aiScore !== undefined ? 'Re-analyze' : 'Analyze'}
           </button>
         )}
@@ -518,7 +511,7 @@ const ResumeCard = ({ resume, isSelected, onSelect, onRename, onDelete, onAnalyz
   );
 };
 
-// ─── Main Page ────────────────────────────────────────────────────────────────
+// ─── Main Vault Page Component ──────────────────────────────────────────────────
 const Resumes = () => {
   const { accessToken } = useAuthStore();
   const [resumes, setResumes] = useState([]);
@@ -526,14 +519,10 @@ const Resumes = () => {
   const [uploading, setUploading] = useState(false);
   const [analyzingId, setAnalyzingId] = useState(null);
   const [selectedResume, setSelectedResume] = useState(null);
-  const [toast, setToast] = useState(null);
   const [filterTag, setFilterTag] = useState('');
   const [searchTerm, setSearchTerm] = useState('');
 
-  const showToast = (msg, type = 'success') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3500);
-  };
+  const { addToast } = useToast();
 
   const fetchResumes = useCallback(async () => {
     try {
@@ -541,11 +530,11 @@ const Resumes = () => {
       const data = await getResumes();
       setResumes(data.data.resumes || []);
     } catch {
-      showToast('Failed to load resumes', 'error');
+      addToast('Failed to load resumes', 'error');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [addToast]);
 
   useEffect(() => {
     fetchResumes();
@@ -556,9 +545,9 @@ const Resumes = () => {
       setUploading(true);
       const data = await uploadResume(file, name, tags);
       setResumes((prev) => [data.data.resume, ...prev]);
-      showToast(`"${data.data.resume.name}" uploaded successfully!`);
+      addToast(`"${data.data.resume.name}" uploaded successfully!`);
     } catch (err) {
-      showToast(err.response?.data?.message || 'Upload failed', 'error');
+      addToast(err.response?.data?.message || 'Upload failed', 'error');
     } finally {
       setUploading(false);
     }
@@ -569,9 +558,9 @@ const Resumes = () => {
       const data = await updateResume(id, { name: newName });
       setResumes((prev) => prev.map((r) => (r._id === id ? data.data.resume : r)));
       if (selectedResume?._id === id) setSelectedResume(data.data.resume);
-      showToast('Resume renamed');
+      addToast('Resume label updated.');
     } catch {
-      showToast('Failed to rename', 'error');
+      addToast('Failed to rename resume', 'error');
     }
   };
 
@@ -581,9 +570,9 @@ const Resumes = () => {
       await deleteResume(id);
       setResumes((prev) => prev.filter((r) => r._id !== id));
       if (selectedResume?._id === id) setSelectedResume(null);
-      showToast('Resume deleted');
+      addToast('Resume deleted successfully.');
     } catch {
-      showToast('Failed to delete', 'error');
+      addToast('Failed to delete resume', 'error');
     }
   };
 
@@ -594,9 +583,9 @@ const Resumes = () => {
       const updated = data.data.resume;
       setResumes((prev) => prev.map((r) => (r._id === id ? updated : r)));
       setSelectedResume(updated);
-      showToast(`AI analysis complete! Score: ${updated.aiScore}/100`);
+      addToast(`AI analysis complete! ATS score: ${updated.aiScore}/100`);
     } catch (err) {
-      showToast(err.response?.data?.message || 'AI analysis failed', 'error');
+      addToast(err.response?.data?.message || 'AI analysis failed', 'error');
     } finally {
       setAnalyzingId(null);
     }
@@ -614,88 +603,55 @@ const Resumes = () => {
             : r
         )
       );
-      showToast(isDefault ? 'Default resume set' : 'Default removed');
+      addToast(isDefault ? 'Default resume selected' : 'Removed default indicator');
     } catch {
-      showToast('Failed to update', 'error');
+      addToast('Failed to update resume defaults', 'error');
     }
   };
 
-  // Get all unique tags
   const allTags = [...new Set(resumes.flatMap((r) => r.tags || []))];
 
-  // Filter resumes
   const filtered = resumes.filter((r) => {
     const matchTag = !filterTag || r.tags?.includes(filterTag);
     const matchSearch = !searchTerm || r.name.toLowerCase().includes(searchTerm.toLowerCase()) || r.originalName?.toLowerCase().includes(searchTerm.toLowerCase());
     return matchTag && matchSearch;
   });
 
-  // Stats
   const analyzed = resumes.filter((r) => r.aiScore !== null && r.aiScore !== undefined);
   const avgScore = analyzed.length > 0 ? Math.round(analyzed.reduce((s, r) => s + r.aiScore, 0) / analyzed.length) : null;
 
   return (
     <div>
-      {/* Toast */}
-      {toast && (
-        <div
-          className="position-fixed top-0 end-0 m-4 alert shadow-lg"
-          style={{
-            zIndex: 9999,
-            minWidth: '280px',
-            background: toast.type === 'error' ? 'rgba(239,68,68,0.15)' : 'rgba(16,185,129,0.15)',
-            border: `1px solid ${toast.type === 'error' ? 'rgba(239,68,68,0.4)' : 'rgba(16,185,129,0.4)'}`,
-            color: toast.type === 'error' ? '#fca5a5' : '#6ee7b7',
-            borderRadius: '12px',
-            backdropFilter: 'blur(20px)',
-            animation: 'slideIn 0.3s ease',
-          }}
-        >
-          <i className={`bi ${toast.type === 'error' ? 'bi-exclamation-circle' : 'bi-check-circle'} me-2`}></i>
-          {toast.msg}
-        </div>
-      )}
-
-      {/* Header */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-3">
-        <div>
-          <h1 className="fw-bold text-gradient m-0">Resume Vault</h1>
-          <p className="text-color-secondary mb-0">Manage, version, and AI-analyze your resumes</p>
-        </div>
-        <div className="d-flex gap-2 flex-wrap">
-          {avgScore !== null && (
-            <span className="badge glass-panel border-theme px-3 py-2 text-color-primary">
-              <i className="bi bi-robot me-1"></i>Avg ATS: {avgScore}/100
+      {/* Page Header */}
+      <PageHeader 
+        title="Resume Vault" 
+        subtitle="Manage, version, and AI-analyze your resumes" 
+        breadcrumbs={[{ label: 'Dashboard', path: '/' }, { label: 'Resume Vault' }]}
+        actions={
+          <div className="d-flex gap-2">
+            {avgScore !== null && (
+              <span className="badge bg-body-secondary text-color-secondary border border-theme py-2 px-3">
+                <i className="bi bi-robot me-1 text-primary"></i>Avg ATS: {avgScore}/100
+              </span>
+            )}
+            <span className="badge bg-body-secondary text-color-secondary border border-theme py-2 px-3">
+              <i className="bi bi-files me-1 text-primary"></i>{resumes.length} File{resumes.length !== 1 ? 's' : ''}
             </span>
-          )}
-          <span className="badge glass-panel border-theme px-3 py-2 text-color-primary">
-            <i className="bi bi-files me-1"></i>{resumes.length} Resume{resumes.length !== 1 ? 's' : ''}
-          </span>
-        </div>
-      </div>
+          </div>
+        }
+      />
 
-      {/* Stats Row */}
+      {/* Stats Cards */}
       {resumes.length > 0 && (
         <div className="row g-3 mb-4">
           {[
-            { label: 'Total Resumes', value: resumes.length, icon: 'bi-files', color: '#6366f1' },
-            { label: 'Analyzed', value: analyzed.length, icon: 'bi-robot', color: '#a855f7' },
-            { label: 'Avg ATS Score', value: avgScore !== null ? `${avgScore}/100` : '—', icon: 'bi-graph-up', color: '#10b981' },
-            { label: 'Default Resume', value: resumes.find((r) => r.isDefault)?.name?.substring(0, 12) + (resumes.find((r) => r.isDefault)?.name?.length > 12 ? '…' : '') || 'Not Set', icon: 'bi-star-fill', color: '#f59e0b' },
+            { label: 'Total Vault Files', value: resumes.length, icon: 'bi-files', color: 'var(--accent-color)' },
+            { label: 'AI Analyzed Resumes', value: analyzed.length, icon: 'bi-robot', color: '#a855f7' },
+            { label: 'Average ATS Score', value: avgScore !== null ? `${avgScore}/100` : '—', icon: 'bi-graph-up', color: 'var(--bs-success)' },
+            { label: 'Selected Default', value: resumes.find((r) => r.isDefault)?.name || 'Not Set', icon: 'bi-star-fill', color: '#f59e0b' },
           ].map((stat, i) => (
-            <div key={i} className="col-6 col-xl-3">
-              <div className="card glass-card py-3 px-4 d-flex flex-row align-items-center gap-3">
-                <div
-                  className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
-                  style={{ width: '44px', height: '44px', background: `${stat.color}15`, color: stat.color }}
-                >
-                  <i className={`bi ${stat.icon} fs-5`}></i>
-                </div>
-                <div>
-                  <div className="text-color-muted small">{stat.label}</div>
-                  <div className="text-color-primary fw-bold">{stat.value}</div>
-                </div>
-              </div>
+            <div key={i} className="col-6 col-md-3">
+              <StatCard {...stat} />
             </div>
           ))}
         </div>
@@ -704,39 +660,40 @@ const Resumes = () => {
       {/* Upload Zone */}
       <UploadZone onUpload={handleUpload} uploading={uploading} />
 
-      {/* Main Content */}
-      <div className="row g-4">
-        {/* Resume List */}
-        <div className={selectedResume ? 'col-12 col-lg-7' : 'col-12'}>
-          {/* Search & Filter */}
+      {/* Main vault row */}
+      <div className="row g-3">
+        <div className={selectedResume ? 'col-12 col-lg-8' : 'col-12'}>
+          {/* Search bar and tags filter */}
           {resumes.length > 0 && (
-            <div className="d-flex gap-3 mb-3 flex-wrap">
-              <div className="flex-grow-1 position-relative" style={{ minWidth: '200px' }}>
-                <i className="bi bi-search position-absolute text-color-muted" style={{ left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '0.875rem' }}></i>
+            <div className="d-flex gap-2 mb-3 flex-wrap align-items-center">
+              <div className="input-group input-group-sm flex-grow-1" style={{ maxWidth: '280px' }}>
+                <span className="input-group-text bg-transparent border-theme text-color-muted">
+                  <i className="bi bi-search" style={{ fontSize: '0.8rem' }}></i>
+                </span>
                 <input
                   type="text"
-                  className="form-control bg-transparent border-theme text-color-primary ps-5"
+                  className="form-control form-glass bg-transparent"
                   placeholder="Search resumes..."
                   value={searchTerm}
                   onChange={(e) => setSearchTerm(e.target.value)}
-                  style={{ '--bs-border-color': 'rgba(255,255,255,0.15)' }}
                 />
               </div>
+
               {allTags.length > 0 && (
-                <div className="d-flex gap-2 align-items-center flex-wrap">
+                <div className="d-flex gap-1 align-items-center flex-wrap">
                   <button
-                    className={`btn btn-sm ${!filterTag ? 'btn-primary' : 'btn-outline-secondary'}`}
+                    className={`btn btn-sm rounded-pill px-2.5 py-0.5 border-0 ${!filterTag ? 'btn-primary' : 'bg-body-secondary text-color-secondary border border-theme'}`}
                     onClick={() => setFilterTag('')}
-                    style={{ borderRadius: '20px', fontSize: '0.8rem' }}
+                    style={{ fontSize: '0.75rem' }}
                   >
-                    All
+                    All Tags
                   </button>
                   {allTags.map((tag) => (
                     <button
                       key={tag}
-                      className={`btn btn-sm ${filterTag === tag ? 'btn-primary' : 'btn-outline-secondary'}`}
+                      className={`btn btn-sm rounded-pill px-2.5 py-0.5 border-0 ${filterTag === tag ? 'btn-primary' : 'bg-body-secondary text-color-secondary border border-theme'}`}
                       onClick={() => setFilterTag(filterTag === tag ? '' : tag)}
-                      style={{ borderRadius: '20px', fontSize: '0.8rem' }}
+                      style={{ fontSize: '0.75rem' }}
                     >
                       #{tag}
                     </button>
@@ -746,50 +703,45 @@ const Resumes = () => {
             </div>
           )}
 
-          {/* Resume Cards Grid */}
+          {/* Cards Vault */}
           {loading ? (
-            <div className="d-flex justify-content-center align-items-center py-5">
-              <div className="text-center">
-                <div className="spinner-border" role="status" style={{ color: 'var(--accent-color)', width: '2.5rem', height: '2.5rem' }}></div>
-                <p className="text-color-muted mt-3 small">Loading your resumes...</p>
-              </div>
+            <div className="d-flex flex-column align-items-center justify-content-center spinner-container py-5">
+              <div className="career-spinner mb-3" />
+              <p className="text-color-muted small">Loading resumes...</p>
             </div>
           ) : filtered.length === 0 ? (
-            <div className="card glass-card text-center py-5">
-              <i className="bi bi-file-earmark-person-fill fs-1 text-color-muted d-block mb-3"></i>
-              <h5 className="text-color-secondary fw-semibold">
-                {resumes.length === 0 ? 'No resumes yet' : 'No resumes match your search'}
-              </h5>
-              <p className="text-color-muted small">
-                {resumes.length === 0
-                  ? 'Upload your first resume above to get started with AI-powered ATS analysis.'
-                  : 'Try a different search term or tag filter.'}
-              </p>
-            </div>
+            <EmptyState 
+              icon="bi-file-earmark-person" 
+              title="No resumes found"
+              message={resumes.length === 0 ? 'Upload your first resume file above to start analyzing it with AI.' : 'Try adjusting your search queries or tag filters.'}
+            />
           ) : (
-            <div className={`d-grid gap-3`} style={{ gridTemplateColumns: selectedResume ? '1fr' : 'repeat(auto-fill, minmax(300px, 1fr))', display: 'grid' }}>
+            <div 
+              className="row g-3"
+            >
               {filtered.map((resume) => (
-                <ResumeCard
-                  key={resume._id}
-                  resume={resume}
-                  isSelected={selectedResume?._id === resume._id}
-                  onSelect={(r) => setSelectedResume(selectedResume?._id === r._id ? null : r)}
-                  onRename={handleRename}
-                  onDelete={handleDelete}
-                  onAnalyze={handleAnalyze}
-                  onSetDefault={handleSetDefault}
-                  analyzing={analyzingId === resume._id}
-                  accessToken={accessToken}
-                />
+                <div key={resume._id} className={selectedResume ? 'col-12 col-md-6 col-lg-12' : 'col-12 col-md-6 col-lg-4'}>
+                  <ResumeCard
+                    resume={resume}
+                    isSelected={selectedResume?._id === resume._id}
+                    onSelect={(r) => setSelectedResume(selectedResume?._id === r._id ? null : r)}
+                    onRename={handleRename}
+                    onDelete={handleDelete}
+                    onAnalyze={handleAnalyze}
+                    onSetDefault={handleSetDefault}
+                    analyzing={analyzingId === resume._id}
+                    accessToken={accessToken}
+                  />
+                </div>
               ))}
             </div>
           )}
         </div>
 
-        {/* AI Analysis Sidebar */}
+        {/* Sidebar AI Analysis */}
         {selectedResume && (
-          <div className="col-12 col-lg-5">
-            <div className="sticky-top" style={{ top: '80px' }}>
+          <div className="col-12 col-lg-4">
+            <div className="sticky-top" style={{ top: '5rem' }}>
               <AiAnalysisPanel
                 resume={selectedResume}
                 onClose={() => setSelectedResume(null)}
@@ -798,13 +750,6 @@ const Resumes = () => {
           </div>
         )}
       </div>
-
-      <style>{`
-        @keyframes slideIn {
-          from { opacity: 0; transform: translateX(20px); }
-          to { opacity: 1; transform: translateX(0); }
-        }
-      `}</style>
     </div>
   );
 };

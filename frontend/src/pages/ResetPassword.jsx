@@ -32,19 +32,25 @@ const ResetPassword = () => {
   };
 
   return (
-    <div className="card glass-card auth-card text-center">
-      <div className="mb-4">
-        <i className="bi bi-shield-check fs-1 text-gradient"></i>
-        <h2 className="mt-2 fw-bold text-gradient">New Password</h2>
-        <p className="text-color-secondary small">Set a new strong password for your account security</p>
+    <div className="card auth-card shadow-sm border border-theme">
+      {/* Header */}
+      <div className="mb-4 text-center">
+        <div 
+          className="d-inline-flex align-items-center justify-content-center rounded-3 bg-primary text-white mb-2" 
+          style={{ width: '44px', height: '44px' }}
+        >
+          <i className="bi bi-shield-check fs-4"></i>
+        </div>
+        <h2 className="h4 fw-bold text-color-primary mt-2">New Password</h2>
+        <p className="text-color-secondary small mb-0">Set a new strong password for your account security</p>
       </div>
 
       <form onSubmit={handleReset}>
         <div className="mb-3 text-start">
-          <label htmlFor="password" className="form-label text-color-secondary">New Password</label>
+          <label htmlFor="password" className="form-label text-color-secondary small fw-medium">New Password</label>
           <input
             type="password"
-            className="form-control form-glass"
+            className="form-control form-glass w-100"
             id="password"
             placeholder="At least 6 characters"
             value={password}
@@ -54,10 +60,10 @@ const ResetPassword = () => {
           />
         </div>
         <div className="mb-4 text-start">
-          <label htmlFor="confirmPassword" className="form-label text-color-secondary">Confirm New Password</label>
+          <label htmlFor="confirmPassword" className="form-label text-color-secondary small fw-medium">Confirm New Password</label>
           <input
             type="password"
-            className="form-control form-glass"
+            className="form-control form-glass w-100"
             id="confirmPassword"
             placeholder="Repeat new password"
             value={confirmPassword}
@@ -67,19 +73,19 @@ const ResetPassword = () => {
           />
         </div>
 
-        <button type="submit" className="btn btn-premium w-100 d-flex align-items-center justify-content-center gap-2" disabled={isLoading}>
+        <button type="submit" className="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2" disabled={isLoading}>
           {isLoading ? (
             <span className="spinner-border spinner-border-sm" role="status"></span>
           ) : (
             <>
               <span>Save New Password</span>
-              <i className="bi bi-check-circle-fill"></i>
+              <i className="bi bi-check-circle fs-5"></i>
             </>
           )}
         </button>
 
-        <p className="text-color-secondary mt-4 mb-0" style={{ fontSize: '0.9rem' }}>
-          Back to <Link to="/login" className="text-gradient fw-semibold text-decoration-none">Sign In</Link>
+        <p className="text-color-secondary mt-4 mb-0" style={{ fontSize: '0.85rem' }}>
+          Back to <Link to="/login" className="text-primary fw-semibold text-decoration-none">Sign In</Link>
         </p>
       </form>
     </div>

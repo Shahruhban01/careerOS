@@ -1,8 +1,9 @@
 import React, { useState, useEffect } from 'react';
 import { useAuthStore } from '../api/authStore.js';
 import { useToast } from '../context/ToastContext.jsx';
-import client from '../api/client.js';
+import PageHeader from '../components/PageHeader.jsx';
 import Loader from '../components/Loader.jsx';
+import client from '../api/client.js';
 
 const Profile = () => {
   const { user, setUser } = useAuthStore();
@@ -10,6 +11,7 @@ const Profile = () => {
   
   const [loading, setLoading] = useState(false);
   const [saving, setSaving] = useState(false);
+  const [activeTab, setActiveTab] = useState('personal'); // 'personal' | 'preferences' | 'experience' | 'links'
 
   const [formData, setFormData] = useState({
     name: '',
@@ -78,7 +80,6 @@ const Profile = () => {
     setFormData((prev) => ({ ...prev, [name]: value }));
   };
 
-  // Add work experience to temporary list
   const handleAddExperience = (e) => {
     e.preventDefault();
     if (!newExp.company || !newExp.role || !newExp.startDate) {
@@ -91,7 +92,6 @@ const Profile = () => {
       experience: [...prev.experience, newExp],
     }));
 
-    // Reset inputs
     setNewExp({
       company: '',
       role: '',
@@ -104,7 +104,6 @@ const Profile = () => {
     addToast('Work experience entry added. Save profile to save changes.', 'info');
   };
 
-  // Remove work experience from list
   const handleRemoveExperience = (idxToRemove) => {
     setFormData((prev) => ({
       ...prev,
@@ -121,7 +120,7 @@ const Profile = () => {
     }));
   };
 
-  const formatDate = (dateStr) => {
+  const formatExpDate = (dateStr) => {
     if (!dateStr) return '';
     const date = new Date(dateStr);
     return date.toLocaleDateString(undefined, { year: 'numeric', month: 'short' });
@@ -129,273 +128,323 @@ const Profile = () => {
 
   if (loading) return <Loader />;
 
+  const tabs = [
+    { id: 'personal', label: 'Personal Specs', icon: 'bi-person' },
+    { id: 'preferences', label: 'Preferences', icon: 'bi-sliders' },
+    { id: 'experience', label: 'Work History', icon: 'bi-briefcase' },
+    { id: 'links', label: 'Social Portals', icon: 'bi-globe' },
+  ];
+
+  const inputCls = 'form-control form-glass';
+  const labelCls = 'form-label text-color-secondary small fw-medium mb-1';
+
   return (
     <div>
-      <div className="mb-4">
-        <h1 className="fw-bold text-gradient m-0">My Career Profile</h1>
-        <p className="text-color-secondary mb-0">Configure your application data to feed our AI recommendation models.</p>
-      </div>
+      {/* Page Header */}
+      <PageHeader 
+        title="My Career Profile" 
+        subtitle="Configure your application data to feed our AI recommendation models." 
+        breadcrumbs={[{ label: 'Dashboard', path: '/' }, { label: 'My Profile' }]}
+      />
 
-      <div className="card glass-card p-4">
+      <div className="card p-0 overflow-hidden">
+        {/* Navigation Tabs */}
+        <div className="bg-body-tertiary border-bottom border-theme p-2.5">
+          <div className="nav nav-pills gap-1 p-0.5 rounded bg-transparent">
+            {tabs.map((tab) => (
+              <button
+                key={tab.id}
+                type="button"
+                className={`nav-link btn btn-sm py-2 px-3 border-0 d-flex align-items-center gap-1.5 ${activeTab === tab.id ? 'active bg-primary text-white fw-semibold' : 'text-color-secondary bg-transparent'}`}
+                style={{ fontSize: '0.8rem', borderRadius: '6px' }}
+                onClick={() => setActiveTab(tab.id)}
+              >
+                <i className={`bi ${tab.icon}`}></i>
+                <span>{tab.label}</span>
+              </button>
+            ))}
+          </div>
+        </div>
+
+        {/* Form panel */}
         <form onSubmit={handleSubmit}>
-          <div className="row g-4">
-            {/* Personal details */}
-            <div className="col-12 col-md-6">
-              <h5 className="fw-bold text-gradient mb-3"><i className="bi bi-person-fill me-2"></i>Personal Details</h5>
-              <div className="mb-3">
-                <label className="form-label text-color-secondary">Full Name</label>
-                <input
-                  type="text"
-                  name="name"
-                  className="form-control form-glass"
-                  value={formData.name}
-                  onChange={handleChange}
-                  placeholder="John Doe"
-                />
+          <div className="card-body p-4">
+            {/* Tab: Personal Specs */}
+            {activeTab === 'personal' && (
+              <div className="row g-3" style={{ maxWidth: '600px' }}>
+                <div className="col-12">
+                  <label className={labelCls}>Full Name</label>
+                  <input
+                    type="text"
+                    name="name"
+                    className={inputCls}
+                    value={formData.name}
+                    onChange={handleChange}
+                    placeholder="e.g. John Doe"
+                  />
+                </div>
+                <div className="col-12">
+                  <label className={labelCls}>Professional Title</label>
+                  <input
+                    type="text"
+                    name="title"
+                    className={inputCls}
+                    value={formData.title}
+                    onChange={handleChange}
+                    placeholder="e.g. Lead Frontend Architect"
+                  />
+                </div>
+                <div className="col-12">
+                  <label className={labelCls}>Personal Bio</label>
+                  <textarea
+                    name="bio"
+                    rows="5"
+                    className={inputCls}
+                    value={formData.bio}
+                    onChange={handleChange}
+                    placeholder="Summarize your tech skills, years of experience, and achievements..."
+                  />
+                </div>
               </div>
-              <div className="mb-3">
-                <label className="form-label text-color-secondary">Professional Title</label>
-                <input
-                  type="text"
-                  name="title"
-                  className="form-control form-glass"
-                  value={formData.title}
-                  onChange={handleChange}
-                  placeholder="Senior React Developer"
-                />
-              </div>
-              <div className="mb-3">
-                <label className="form-label text-color-secondary">Bio</label>
-                <textarea
-                  name="bio"
-                  rows="4"
-                  className="form-control form-glass"
-                  value={formData.bio}
-                  onChange={handleChange}
-                  placeholder="Brief summary of your professional expertise..."
-                />
-              </div>
-            </div>
+            )}
 
-            {/* Career details */}
-            <div className="col-12 col-md-6">
-              <h5 className="fw-bold text-gradient mb-3"><i className="bi bi-gear-fill me-2"></i>Preference Filters</h5>
-              <div className="mb-3">
-                <label className="form-label text-color-secondary">Skills (comma-separated)</label>
-                <input
-                  type="text"
-                  name="skills"
-                  className="form-control form-glass"
-                  value={formData.skills}
-                  onChange={handleChange}
-                  placeholder="React, Express, MongoDB, Node.js"
-                />
+            {/* Tab: Preferences */}
+            {activeTab === 'preferences' && (
+              <div className="row g-3" style={{ maxWidth: '600px' }}>
+                <div className="col-12">
+                  <label className={labelCls}>Skills (comma-separated)</label>
+                  <input
+                    type="text"
+                    name="skills"
+                    className={inputCls}
+                    value={formData.skills}
+                    onChange={handleChange}
+                    placeholder="e.g. React, Node.js, AWS, Kubernetes"
+                  />
+                </div>
+                <div className="col-12">
+                  <label className={labelCls}>Preferred Roles (comma-separated)</label>
+                  <input
+                    type="text"
+                    name="preferredRoles"
+                    className={inputCls}
+                    value={formData.preferredRoles}
+                    onChange={handleChange}
+                    placeholder="e.g. Full Stack Engineer, Engineering Manager"
+                  />
+                </div>
+                <div className="col-12">
+                  <label className={labelCls}>Preferred Locations (comma-separated)</label>
+                  <input
+                    type="text"
+                    name="preferredLocations"
+                    className={inputCls}
+                    value={formData.preferredLocations}
+                    onChange={handleChange}
+                    placeholder="e.g. San Francisco, London, Remote"
+                  />
+                </div>
               </div>
-              <div className="mb-3">
-                <label className="form-label text-color-secondary">Preferred Roles (comma-separated)</label>
-                <input
-                  type="text"
-                  name="preferredRoles"
-                  className="form-control form-glass"
-                  value={formData.preferredRoles}
-                  onChange={handleChange}
-                  placeholder="Frontend Architect, Full Stack Developer"
-                />
-              </div>
-              <div className="mb-3">
-                <label className="form-label text-color-secondary">Preferred Locations (comma-separated)</label>
-                <input
-                  type="text"
-                  name="preferredLocations"
-                  className="form-control form-glass"
-                  value={formData.preferredLocations}
-                  onChange={handleChange}
-                  placeholder="San Francisco, London, Remote"
-                />
-              </div>
-            </div>
+            )}
 
-            {/* Experiences list */}
-            <div className="col-12">
-              <hr className="border-theme" />
-              <h5 className="fw-bold text-gradient mb-3"><i className="bi bi-briefcase-fill me-2"></i>Work Experience History</h5>
-              
-              {formData.experience.length > 0 ? (
-                <div className="row g-3 mb-4">
-                  {formData.experience.map((exp, idx) => (
-                    <div key={idx} className="col-12 col-lg-6">
-                      <div className="glass-panel border-theme p-3 position-relative" style={{ borderRadius: '12px' }}>
-                        <button
-                          type="button"
-                          onClick={() => handleRemoveExperience(idx)}
-                          className="btn btn-sm btn-outline-danger position-absolute top-3 end-3 border-0 rounded-circle"
-                          style={{ width: '32px', height: '32px', padding: 0 }}
-                          title="Remove Entry"
+            {/* Tab: Work History */}
+            {activeTab === 'experience' && (
+              <div className="row g-4">
+                {/* Experiences List */}
+                <div className="col-12">
+                  <span className="text-uppercase text-color-muted fw-bold d-block mb-3" style={{ fontSize: '0.65rem', letterSpacing: '0.05em' }}>
+                    Current Experience Timeline
+                  </span>
+
+                  {formData.experience.length > 0 ? (
+                    <div className="row g-3">
+                      {formData.experience.map((exp, idx) => (
+                        <div key={idx} className="col-12 col-md-6">
+                          <div className="card p-3 border border-theme bg-surface shadow-sm position-relative">
+                            <button
+                              type="button"
+                              onClick={() => handleRemoveExperience(idx)}
+                              className="btn btn-sm btn-outline-danger p-0 border-0 rounded-circle d-flex align-items-center justify-content-center position-absolute"
+                              style={{ width: '28px', height: '28px', top: '10px', right: '10px' }}
+                              title="Delete entry"
+                            >
+                              <i className="bi bi-trash-fill"></i>
+                            </button>
+                            <h6 className="fw-bold text-color-primary m-0" style={{ fontSize: '0.88rem' }}>{exp.role}</h6>
+                            <span className="text-color-secondary small d-block mb-1.5">{exp.company}</span>
+                            
+                            <span className="badge bg-body-secondary text-color-secondary border border-theme rounded-pill py-1 px-2.5 d-inline-block w-fit mb-2" style={{ fontSize: '0.68rem', width: 'fit-content' }}>
+                              {formatExpDate(exp.startDate)} - {exp.current ? 'Present' : formatExpDate(exp.endDate)}
+                            </span>
+                            {exp.description && (
+                              <p className="text-color-muted small mb-0 text-truncate-3" style={{ fontSize: '0.78rem', lineHeight: '1.4' }}>{exp.description}</p>
+                            )}
+                          </div>
+                        </div>
+                      ))}
+                    </div>
+                  ) : (
+                    <div className="text-center py-4 border border-dashed rounded-3" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-app)' }}>
+                      <p className="text-color-muted small mb-0">No experience records added. Create one using the form below.</p>
+                    </div>
+                  )}
+                </div>
+
+                {/* Add Experience Form */}
+                <div className="col-12">
+                  <div className="border border-theme rounded p-3 bg-body-tertiary" style={{ maxWidth: '600px' }}>
+                    <h6 className="fw-bold text-color-primary mb-3" style={{ fontSize: '0.85rem' }}>Append Work Experience</h6>
+                    <div className="row g-3">
+                      <div className="col-12 col-md-6">
+                        <label className={labelCls}>Company Name</label>
+                        <input
+                          type="text"
+                          name="company"
+                          className={`${inputCls} form-control-sm`}
+                          value={newExp.company}
+                          onChange={handleExpChange}
+                          placeholder="e.g. Google"
+                        />
+                      </div>
+                      <div className="col-12 col-md-6">
+                        <label className={labelCls}>Role / Title</label>
+                        <input
+                          type="text"
+                          name="role"
+                          className={`${inputCls} form-control-sm`}
+                          value={newExp.role}
+                          onChange={handleExpChange}
+                          placeholder="e.g. Software Engineer"
+                        />
+                      </div>
+                      <div className="col-12 col-md-4">
+                        <label className={labelCls}>Start Date</label>
+                        <input
+                          type="date"
+                          name="startDate"
+                          className={`${inputCls} form-control-sm`}
+                          value={newExp.startDate}
+                          onChange={handleExpChange}
+                        />
+                      </div>
+                      <div className="col-12 col-md-4">
+                        <label className={labelCls}>End Date</label>
+                        <input
+                          type="date"
+                          name="endDate"
+                          className={`${inputCls} form-control-sm`}
+                          value={newExp.endDate}
+                          onChange={handleExpChange}
+                          disabled={newExp.current}
+                        />
+                      </div>
+                      <div className="col-12 col-md-4 d-flex align-items-end pb-1.5">
+                        <div className="form-check">
+                          <input
+                            type="checkbox"
+                            name="current"
+                            id="currentWorkCheck"
+                            className="form-check-input"
+                            checked={newExp.current}
+                            onChange={handleExpChange}
+                          />
+                          <label htmlFor="currentWorkCheck" className="form-check-label text-color-secondary small">
+                            Current role
+                          </label>
+                        </div>
+                      </div>
+                      <div className="col-12">
+                        <label className={labelCls}>Description</label>
+                        <textarea
+                          name="description"
+                          rows="3"
+                          className={`${inputCls} form-control-sm`}
+                          value={newExp.description}
+                          onChange={handleExpChange}
+                          placeholder="List key technologies used and main achievements..."
+                        />
+                      </div>
+                      <div className="col-12 text-end">
+                        <button 
+                          type="button" 
+                          onClick={handleAddExperience} 
+                          className="btn btn-sm btn-outline-secondary d-inline-flex align-items-center gap-1.5"
                         >
-                          <i className="bi bi-trash-fill"></i>
+                          <i className="bi bi-plus-lg"></i>
+                          <span>Append Experience</span>
                         </button>
-                        <h6 className="fw-bold text-color-primary m-0">{exp.role}</h6>
-                        <span className="text-color-secondary small d-block mb-2">{exp.company}</span>
-                        <span className="badge bg-indigo-900 text-indigo-200 small mb-2" style={{ backgroundColor: 'rgba(99, 102, 241, 0.15)', color: 'var(--accent-color)' }}>
-                          {formatDate(exp.startDate)} - {exp.current ? 'Present' : formatDate(exp.endDate)}
-                        </span>
-                        {exp.description && (
-                          <p className="text-color-muted small m-0 text-truncate-3">{exp.description}</p>
-                        )}
                       </div>
                     </div>
-                  ))}
-                </div>
-              ) : (
-                <p className="text-color-muted small text-center py-3">No work experiences added yet. Fill out the form below to append entries.</p>
-              )}
-
-              {/* Add experience form inside a subcard */}
-              <div className="glass-panel border-theme p-4 mt-3" style={{ borderRadius: '12px', background: 'rgba(255,255,255,0.01)' }}>
-                <h6 className="fw-semibold text-color-primary mb-3">Add Experience Entry</h6>
-                <div className="row g-3">
-                  <div className="col-12 col-md-6">
-                    <label className="form-label text-color-secondary small">Company Name</label>
-                    <input
-                      type="text"
-                      name="company"
-                      className="form-control form-glass form-control-sm"
-                      value={newExp.company}
-                      onChange={handleExpChange}
-                      placeholder="E.g., Google"
-                    />
-                  </div>
-                  <div className="col-12 col-md-6">
-                    <label className="form-label text-color-secondary small">Role / Job Title</label>
-                    <input
-                      type="text"
-                      name="role"
-                      className="form-control form-glass form-control-sm"
-                      value={newExp.role}
-                      onChange={handleExpChange}
-                      placeholder="E.g., Software Engineer"
-                    />
-                  </div>
-                  <div className="col-12 col-md-4">
-                    <label className="form-label text-color-secondary small">Start Date</label>
-                    <input
-                      type="date"
-                      name="startDate"
-                      className="form-control form-glass form-control-sm"
-                      value={newExp.startDate}
-                      onChange={handleExpChange}
-                    />
-                  </div>
-                  <div className="col-12 col-md-4">
-                    <label className="form-label text-color-secondary small">End Date</label>
-                    <input
-                      type="date"
-                      name="endDate"
-                      className="form-control form-glass form-control-sm"
-                      value={newExp.endDate}
-                      onChange={handleExpChange}
-                      disabled={newExp.current}
-                    />
-                  </div>
-                  <div className="col-12 col-md-4 d-flex align-items-end pb-2">
-                    <div className="form-check">
-                      <input
-                        type="checkbox"
-                        name="current"
-                        id="currentWorkCheck"
-                        className="form-check-input"
-                        checked={newExp.current}
-                        onChange={handleExpChange}
-                      />
-                      <label htmlFor="currentWorkCheck" className="form-check-label text-color-secondary small">
-                        Current role
-                      </label>
-                    </div>
-                  </div>
-                  <div className="col-12">
-                    <label className="form-label text-color-secondary small">Description</label>
-                    <textarea
-                      name="description"
-                      rows="3"
-                      className="form-control form-glass form-control-sm"
-                      value={newExp.description}
-                      onChange={handleExpChange}
-                      placeholder="Summarize your main responsibilities and achievements..."
-                    />
-                  </div>
-                  <div className="col-12 text-end">
-                    <button type="button" onClick={handleAddExperience} className="btn btn-glass-secondary btn-sm d-inline-flex align-items-center gap-1">
-                      <i className="bi bi-plus-lg"></i>
-                      <span>Add Experience</span>
-                    </button>
                   </div>
                 </div>
               </div>
-            </div>
+            )}
 
-            {/* Links */}
-            <div className="col-12">
-              <hr className="border-theme" />
-              <h5 className="fw-bold text-gradient mb-3"><i className="bi bi-globe me-2"></i>Social Portals</h5>
-              <div className="row g-3">
-                <div className="col-12 col-md-4">
-                  <label className="form-label text-color-secondary">LinkedIn Profile URL</label>
+            {/* Tab: Social Links */}
+            {activeTab === 'links' && (
+              <div className="row g-3" style={{ maxWidth: '600px' }}>
+                <div className="col-12">
+                  <label className={labelCls}>LinkedIn URL</label>
                   <div className="input-group">
-                    <span className="input-group-text form-glass border-end-0" style={{ color: 'var(--text-secondary)' }}><i className="bi bi-linkedin"></i></span>
+                    <span className="input-group-text bg-body-secondary border-theme text-color-secondary"><i className="bi bi-linkedin"></i></span>
                     <input
                       type="url"
                       name="linkedinUrl"
-                      className="form-control form-glass"
+                      className={inputCls}
                       value={formData.linkedinUrl}
                       onChange={handleChange}
                       placeholder="https://linkedin.com/in/username"
                     />
                   </div>
                 </div>
-                <div className="col-12 col-md-4">
-                  <label className="form-label text-color-secondary">GitHub Profile URL</label>
+                <div className="col-12">
+                  <label className={labelCls}>GitHub URL</label>
                   <div className="input-group">
-                    <span className="input-group-text form-glass border-end-0" style={{ color: 'var(--text-secondary)' }}><i className="bi bi-github"></i></span>
+                    <span className="input-group-text bg-body-secondary border-theme text-color-secondary"><i className="bi bi-github"></i></span>
                     <input
                       type="url"
                       name="githubUrl"
-                      className="form-control form-glass"
+                      className={inputCls}
                       value={formData.githubUrl}
                       onChange={handleChange}
                       placeholder="https://github.com/username"
                     />
                   </div>
                 </div>
-                <div className="col-12 col-md-4">
-                  <label className="form-label text-color-secondary">Portfolio Website URL</label>
+                <div className="col-12">
+                  <label className={labelCls}>Portfolio URL</label>
                   <div className="input-group">
-                    <span className="input-group-text form-glass border-end-0" style={{ color: 'var(--text-secondary)' }}><i className="bi bi-globe"></i></span>
+                    <span className="input-group-text bg-body-secondary border-theme text-color-secondary"><i className="bi bi-globe"></i></span>
                     <input
                       type="url"
                       name="portfolioUrl"
-                      className="form-control form-glass"
+                      className={inputCls}
                       value={formData.portfolioUrl}
                       onChange={handleChange}
-                      placeholder="https://portfolio.com"
+                      placeholder="https://myportfolio.com"
                     />
                   </div>
                 </div>
               </div>
-            </div>
+            )}
+          </div>
 
-            {/* Submit */}
-            <div className="col-12 mt-4 text-end">
-              <button type="submit" className="btn btn-premium d-inline-flex align-items-center gap-2" disabled={saving}>
-                {saving ? (
-                  <span className="spinner-border spinner-border-sm" role="status"></span>
-                ) : (
-                  <>
-                    <i className="bi bi-save2-fill"></i>
-                    <span>Save Profile Details</span>
-                  </>
-                )}
-              </button>
-            </div>
+          {/* Form Actions Footer */}
+          <div className="card-footer border-top border-theme p-3 text-end bg-surface">
+            <button 
+              type="submit" 
+              className="btn btn-primary d-inline-flex align-items-center gap-2" 
+              disabled={saving}
+            >
+              {saving ? (
+                <span className="spinner-border spinner-border-sm" role="status"></span>
+              ) : (
+                <>
+                  <i className="bi bi-check-lg"></i>
+                  <span>Save Profile Details</span>
+                </>
+              )}
+            </button>
           </div>
         </form>
       </div>

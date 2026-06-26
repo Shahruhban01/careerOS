@@ -6,27 +6,20 @@ import {
   getInterviewById,
   updateInterview,
   deleteInterview,
-  addQuestion,
-  addCodingProblem,
-  getInterviewStats,
 } from '../controllers/interviewController.js';
 
 const router = express.Router();
+
+// All interview routes are protected by JWT verification
 router.use(protect);
 
-// GET /stats — must be before /:id
-router.get('/stats', getInterviewStats);
+router.route('/')
+  .get(getInterviews)
+  .post(createInterview);
 
-// GET /  POST /
-router.route('/').get(getInterviews).post(createInterview);
-
-// GET /:id  PATCH /:id  DELETE /:id
-router.route('/:id').get(getInterviewById).patch(updateInterview).delete(deleteInterview);
-
-// POST /:id/questions  — add a question
-router.post('/:id/questions', addQuestion);
-
-// POST /:id/coding  — add a coding problem
-router.post('/:id/coding', addCodingProblem);
+router.route('/:id')
+  .get(getInterviewById)
+  .patch(updateInterview)
+  .delete(deleteInterview);
 
 export default router;

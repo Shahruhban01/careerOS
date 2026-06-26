@@ -73,13 +73,11 @@ const Login = () => {
   const handleGoogleLogin = async () => {
     setLoading(true);
     try {
-      // Simulate Google OAuth token payload returning email & profile details
       const payloadObj = {
         email: email || 'google_developer@gmail.com',
         name: 'Google Developer',
         picture: 'https://lh3.googleusercontent.com/a/default-user'
       };
-      // JWT mock token generation (header.payload.signature)
       const mockToken = `eyJhbGciOiJSUzI1NiIsImtpZCI6IjEifQ.${btoa(JSON.stringify(payloadObj))}.signature`;
       
       await googleLoginUser(mockToken);
@@ -92,38 +90,45 @@ const Login = () => {
   };
 
   return (
-    <div className="card glass-card auth-card text-center">
-      <div className="mb-4">
-        <i className="bi bi-rocket-takeoff-fill fs-1 text-gradient"></i>
-        <h2 className="mt-2 fw-bold text-gradient">CareerOS</h2>
-        <p className="text-color-secondary small">Your ultimate career management platform</p>
+    <div className="card auth-card shadow-sm border border-theme">
+      {/* Brand Header */}
+      <div className="mb-4 text-center">
+        <div 
+          className="d-inline-flex align-items-center justify-content-center rounded-3 bg-primary text-white mb-2" 
+          style={{ width: '44px', height: '44px' }}
+        >
+          <i className="bi bi-rocket-takeoff fs-4"></i>
+        </div>
+        <h2 className="h4 fw-bold text-color-primary mt-2">Sign in to CareerOS</h2>
+        <p className="text-color-secondary small mb-0">Your ultimate career management platform</p>
       </div>
 
       {/* Google Login Trigger */}
       <button
         type="button"
         onClick={handleGoogleLogin}
-        className="btn btn-glass-secondary w-100 d-flex align-items-center justify-content-center gap-2 mb-3"
+        className="btn btn-outline-secondary w-100 d-flex align-items-center justify-content-center gap-2 mb-3 py-2"
         disabled={loading}
+        style={{ fontSize: '0.85rem' }}
       >
         <i className="bi bi-google text-danger"></i>
         <span>Continue with Google</span>
       </button>
 
       <div className="d-flex align-items-center my-3">
-        <hr className="flex-grow-1 border-theme" style={{ opacity: 0.15 }} />
-        <span className="px-3 text-color-muted small" style={{ fontSize: '0.8rem' }}>OR</span>
-        <hr className="flex-grow-1 border-theme" style={{ opacity: 0.15 }} />
+        <hr className="flex-grow-1 border-theme" style={{ opacity: 0.2 }} />
+        <span className="px-3 text-color-muted small" style={{ fontSize: '0.75rem', fontWeight: 500 }}>OR</span>
+        <hr className="flex-grow-1 border-theme" style={{ opacity: 0.2 }} />
       </div>
 
       {/* Password Authentication Mode */}
       {loginMode === 'password' && (
         <form onSubmit={handlePasswordLogin}>
           <div className="mb-3 text-start">
-            <label htmlFor="email" className="form-label text-color-secondary">Email Address</label>
+            <label htmlFor="email" className="form-label text-color-secondary small fw-medium">Email Address</label>
             <input
               type="email"
-              className="form-control form-glass"
+              className="form-control form-glass w-100"
               id="email"
               placeholder="name@company.com"
               value={email}
@@ -133,13 +138,15 @@ const Login = () => {
             />
           </div>
           <div className="mb-4 text-start">
-            <div className="d-flex justify-content-between align-items-center">
-              <label htmlFor="password" className="form-label text-color-secondary mb-1">Password</label>
-              <Link to="/forgot-password" className="text-gradient small text-decoration-none fw-semibold">Forgot?</Link>
+            <div className="d-flex justify-content-between align-items-center mb-1">
+              <label htmlFor="password" className="form-label text-color-secondary small fw-medium mb-0">Password</label>
+              <Link to="/forgot-password" className="text-primary small text-decoration-none fw-semibold" style={{ fontSize: '0.78rem' }}>
+                Forgot?
+              </Link>
             </div>
             <input
               type="password"
-              className="form-control form-glass"
+              className="form-control form-glass w-100"
               id="password"
               placeholder="Enter your password"
               value={password}
@@ -148,13 +155,13 @@ const Login = () => {
               disabled={loading}
             />
           </div>
-          <button type="submit" className="btn btn-premium w-100 d-flex align-items-center justify-content-center gap-2" disabled={loading}>
+          <button type="submit" className="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2" disabled={loading}>
             {loading ? (
               <span className="spinner-border spinner-border-sm" role="status"></span>
             ) : (
               <>
                 <span>Sign In</span>
-                <i className="bi bi-box-arrow-in-right"></i>
+                <i className="bi bi-arrow-right-short fs-5"></i>
               </>
             )}
           </button>
@@ -167,10 +174,10 @@ const Login = () => {
           {step === 1 ? (
             <form onSubmit={handleSendOtp}>
               <div className="mb-4 text-start">
-                <label htmlFor="email" className="form-label text-color-secondary">Email Address</label>
+                <label htmlFor="email" className="form-label text-color-secondary small fw-medium">Email Address</label>
                 <input
                   type="email"
-                  className="form-control form-glass"
+                  className="form-control form-glass w-100"
                   id="email"
                   placeholder="name@company.com"
                   value={email}
@@ -179,13 +186,13 @@ const Login = () => {
                   disabled={loading}
                 />
               </div>
-              <button type="submit" className="btn btn-premium w-100 d-flex align-items-center justify-content-center gap-2" disabled={loading}>
+              <button type="submit" className="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2" disabled={loading}>
                 {loading ? (
                   <span className="spinner-border spinner-border-sm" role="status"></span>
                 ) : (
                   <>
                     <span>Send Login Code</span>
-                    <i className="bi bi-arrow-right"></i>
+                    <i className="bi bi-send-fill" style={{ fontSize: '0.85rem' }}></i>
                   </>
                 )}
               </button>
@@ -193,7 +200,7 @@ const Login = () => {
           ) : (
             <form onSubmit={handleVerifyOtp}>
               <div className="mb-4 text-start">
-                <label htmlFor="otp" className="form-label text-color-secondary">One-Time Password</label>
+                <label htmlFor="otp" className="form-label text-color-secondary small fw-medium">One-Time Password</label>
                 <input
                   type="text"
                   className="form-control form-glass text-center fs-4"
@@ -204,34 +211,34 @@ const Login = () => {
                   onChange={(e) => setOtp(e.target.value.replace(/\D/g, ''))}
                   required
                   disabled={loading}
-                  style={{ letterSpacing: '8px' }}
+                  style={{ letterSpacing: '6px' }}
                 />
                 {debugOtp && (
-                  <div className="mt-2 p-2 rounded glass-panel border-theme text-center text-color-secondary" style={{ fontSize: '0.85rem' }}>
-                    <span className="badge me-2" style={{ backgroundColor: 'var(--accent-color)' }}>Dev Mode OTP</span>
+                  <div className="mt-3 p-2 rounded border border-theme text-center bg-body-secondary text-color-secondary" style={{ fontSize: '0.8rem' }}>
+                    <span className="badge bg-primary-subtle text-primary me-2">Dev OTP</span>
                     <code>{debugOtp}</code>
                   </div>
                 )}
-                <p className="text-color-muted text-center mt-3" style={{ fontSize: '0.85rem' }}>
-                  We sent a verification code to <span className="text-color-secondary">{email}</span>
+                <p className="text-color-muted text-center mt-3 small mb-0">
+                  We sent a verification code to <span className="text-color-secondary fw-semibold">{email}</span>
                 </p>
               </div>
-              <button type="submit" className="btn btn-premium w-100 mb-2 d-flex align-items-center justify-content-center gap-2" disabled={loading}>
+              <button type="submit" className="btn btn-primary w-100 mb-2 py-2 d-flex align-items-center justify-content-center gap-2" disabled={loading}>
                 {loading ? (
                   <span className="spinner-border spinner-border-sm" role="status"></span>
                 ) : (
                   <>
                     <span>Verify & Login</span>
-                    <i className="bi bi-shield-lock-fill"></i>
+                    <i className="bi bi-shield-lock"></i>
                   </>
                 )}
               </button>
               <button
                 type="button"
                 onClick={() => setStep(1)}
-                className="btn btn-link text-color-secondary text-decoration-none w-100 mt-2"
+                className="btn btn-link text-color-secondary text-decoration-none w-100 mt-2 p-0"
                 disabled={loading}
-                style={{ fontSize: '0.9rem' }}
+                style={{ fontSize: '0.8rem' }}
               >
                 <i className="bi bi-arrow-left me-1"></i> Back to Email
               </button>
@@ -241,32 +248,32 @@ const Login = () => {
       )}
 
       {/* Switch auth method toggles */}
-      <div className="mt-4 pt-3 border-top border-theme" style={{ opacity: 0.85 }}>
+      <div className="mt-4 pt-3 border-top border-theme">
         {loginMode === 'password' ? (
           <button
             type="button"
             onClick={() => setLoginMode('otp')}
-            className="btn btn-link text-color-secondary text-decoration-none w-100"
+            className="btn btn-link text-color-secondary text-decoration-none w-100 p-0"
             disabled={loading}
-            style={{ fontSize: '0.9rem' }}
+            style={{ fontSize: '0.8rem' }}
           >
-            <i className="bi bi-envelope-open-fill me-2"></i> Use Passwordless OTP Login
+            <i className="bi bi-envelope-open me-2"></i> Use Passwordless OTP Login
           </button>
         ) : (
           <button
             type="button"
             onClick={() => { setLoginMode('password'); setStep(1); }}
-            className="btn btn-link text-color-secondary text-decoration-none w-100"
+            className="btn btn-link text-color-secondary text-decoration-none w-100 p-0"
             disabled={loading}
-            style={{ fontSize: '0.9rem' }}
+            style={{ fontSize: '0.8rem' }}
           >
-            <i className="bi bi-key-fill me-2"></i> Use Account Password Login
+            <i className="bi bi-key me-2"></i> Use Password Login
           </button>
         )}
       </div>
 
-      <p className="text-color-secondary mt-3 mb-0" style={{ fontSize: '0.9rem' }}>
-        Don't have an account? <Link to="/register" className="text-gradient fw-semibold text-decoration-none">Sign Up</Link>
+      <p className="text-color-secondary mt-3 mb-0" style={{ fontSize: '0.85rem' }}>
+        Don't have an account? <Link to="/register" className="text-primary fw-semibold text-decoration-none">Sign Up</Link>
       </p>
     </div>
   );

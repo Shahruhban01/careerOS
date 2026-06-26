@@ -8,6 +8,7 @@ import Loader from '../components/Loader.jsx';
 const AdminLayout = () => {
   const { isAuthenticated, user, fetchMe } = useAuthStore();
   const [sidebarActive, setSidebarActive] = useState(false);
+  const [sidebarCollapsed, setSidebarCollapsed] = useState(false);
   const [fetching, setFetching] = useState(!user);
 
   useEffect(() => {
@@ -25,7 +26,15 @@ const AdminLayout = () => {
   }, [isAuthenticated, user, fetchMe]);
 
   const toggleSidebar = () => {
-    setSidebarActive(!sidebarActive);
+    if (window.innerWidth < 992) {
+      setSidebarActive(!sidebarActive);
+    } else {
+      setSidebarCollapsed(!sidebarCollapsed);
+    }
+  };
+
+  const closeSidebarMobile = () => {
+    setSidebarActive(false);
   };
 
   // If not authenticated, redirect to login
@@ -39,11 +48,23 @@ const AdminLayout = () => {
   }
 
   return (
-    <div className="admin-layout">
-      <Sidebar active={sidebarActive} toggleSidebar={toggleSidebar} />
+    <div className={`admin-layout ${sidebarCollapsed ? 'sidebar-collapsed' : ''}`}>
+      <Sidebar active={sidebarActive} toggleSidebar={toggleSidebar} closeSidebarMobile={closeSidebarMobile} />
       <Navbar toggleSidebar={toggleSidebar} sidebarActive={sidebarActive} />
+      
+      {/* Mobile Backdrop */}
+      {sidebarActive && (
+        <div
+          className="modal-backdrop fade show d-lg-none"
+          onClick={closeSidebarMobile}
+          style={{ zIndex: 1025, cursor: 'pointer' }}
+        ></div>
+      )}
+
       <main className="main-wrapper">
-        <Outlet />
+        <div className="container-fluid p-0">
+          <Outlet />
+        </div>
       </main>
     </div>
   );

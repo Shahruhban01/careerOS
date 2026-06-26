@@ -1,5 +1,6 @@
 import mongoose from 'mongoose';
 import JobApplication, { PIPELINE_STAGES } from '../models/JobApplication.js';
+import Interview from '../models/Interview.js';
 import Resume from '../models/Resume.js';
 import AppError from '../utils/AppError.js';
 
@@ -11,11 +12,16 @@ export const getDashboardData = async (req, res, next) => {
 
     let jobs = [];
     let resumes = [];
+    let upcomingInterviews = [];
 
     if (isConnected) {
-      [jobs, resumes] = await Promise.all([
+      [jobs, resumes, upcomingInterviews] = await Promise.all([
         JobApplication.find({ user: userId }).lean(),
         Resume.find({ user: userId }).select('-fileData').lean(),
+        Interview.find({
+          user: userId,
+          date: { $gte: new Date() },
+        }).sort({ date: 1 }).limit(5).lean(),
       ]);
     }
 
@@ -112,6 +118,20 @@ export const getDashboardData = async (req, res, next) => {
       (j) => j.status === 'Applied' && new Date(j.appliedDate || j.createdAt) < followUpThreshold
     ).length;
 
+    // ── AI Summary (quick contextual one-liner) ───────────────────
+    let aiSummary = '';
+    if (totalApplications === 0) {
+      aiSummary = 'Start your career journey by adding your first job application.';
+    } else if (followUps > 0) {
+      aiSummary = `You have ${followUps} application(s) pending follow-up. Consider reaching out to recruiters today.`;
+    } else if (upcomingInterviews.length > 0) {
+      aiSummary = `You have ${upcomingInterviews.length} upcoming interview(s). Focus on preparation and review your notes.`;
+    } else if (offers > 0) {
+      aiSummary = `Congratulations! You have ${offers} active offer(s). Review your options carefully.`;
+    } else {
+      aiSummary = `You've submitted ${totalApplications} application(s) with a ${successRate}% conversion rate. Keep the momentum going!`;
+    }
+
     return res.status(200).json({
       status: 'success',
       data: {
@@ -137,6 +157,18 @@ export const getDashboardData = async (req, res, next) => {
         byStatus,
         // Feed
         recentActivity: recentActivity.slice(0, 8),
+        // Upcoming Interviews
+        upcomingInterviews: upcomingInterviews.map(i => ({
+          _id: i._id,
+          company: i.company,
+          jobTitle: i.jobTitle,
+          round: i.round,
+          date: i.date,
+          time: i.time,
+          platform: i.platform,
+        })),
+        // AI Summary
+        aiSummary,
       },
     });
   } catch (err) {

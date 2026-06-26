@@ -1,6 +1,7 @@
 import React, { useState } from 'react';
 import client from '../api/client.js';
 import { useToast } from '../context/ToastContext.jsx';
+import PageHeader from '../components/PageHeader.jsx';
 
 const AiSandbox = () => {
   const [prompt, setPrompt] = useState('');
@@ -30,45 +31,51 @@ const AiSandbox = () => {
     }
   };
 
+  const inputCls = 'form-control form-glass';
+  const labelCls = 'form-label text-color-secondary small fw-medium mb-1';
+
   return (
     <div>
-      <div className="mb-4">
-        <h1 className="fw-bold text-gradient m-0">AI Service Sandbox</h1>
-        <p className="text-color-secondary mb-0">Directly test the Gemini AI integration layer configuration.</p>
-      </div>
+      {/* Page Header */}
+      <PageHeader 
+        title="AI Service Sandbox" 
+        subtitle="Directly test the Gemini AI integration layer configuration." 
+        breadcrumbs={[{ label: 'Dashboard', path: '/' }, { label: 'AI Sandbox' }]}
+      />
 
-      <div className="row g-4">
+      <div className="row g-3">
+        {/* Configurations Form */}
         <div className="col-12 col-lg-5">
-          <div className="card glass-card">
-            <h5 className="fw-bold text-color-primary mb-3">AI Config & Prompt</h5>
+          <div className="card p-3">
+            <h6 className="fw-bold text-color-primary mb-3">AI Config & User Prompt</h6>
             <form onSubmit={handleRunPrompt}>
               <div className="mb-3">
-                <label className="form-label text-color-secondary">System Instruction</label>
+                <label className={labelCls}>System Instructions</label>
                 <textarea
-                  className="form-control form-glass"
+                  className={inputCls}
                   rows="3"
                   value={systemInstruction}
                   onChange={(e) => setSystemInstruction(e.target.value)}
-                  placeholder="E.g., You are a strict ATS parser..."
+                  placeholder="e.g. You are a strict ATS resume parser..."
                 />
               </div>
               <div className="mb-3">
-                <label className="form-label text-color-secondary">User Prompt</label>
+                <label className={labelCls}>User Prompt *</label>
                 <textarea
-                  className="form-control form-glass"
+                  className={inputCls}
                   rows="6"
                   value={prompt}
                   onChange={(e) => setPrompt(e.target.value)}
-                  placeholder="Type what you want to ask the AI models..."
+                  placeholder="Type the prompt content to test..."
                   required
                 />
               </div>
-              <button type="submit" className="btn btn-premium w-100 d-flex align-items-center justify-content-center gap-2" disabled={loading}>
+              <button type="submit" className="btn btn-primary w-100 py-2 d-flex align-items-center justify-content-center gap-2" disabled={loading}>
                 {loading ? (
                   <span className="spinner-border spinner-border-sm" role="status"></span>
                 ) : (
                   <>
-                    <i className="bi bi-cpu-fill"></i>
+                    <i className="bi bi-cpu"></i>
                     <span>Execute Gemini Prompt</span>
                   </>
                 )}
@@ -77,23 +84,25 @@ const AiSandbox = () => {
           </div>
         </div>
 
+        {/* Response Panel */}
         <div className="col-12 col-lg-7">
-          <div className="card glass-card h-100 d-flex flex-column">
-            <h5 className="fw-bold text-color-primary mb-3">AI Response Panel</h5>
-            <div className="flex-grow-1 glass-panel border-theme p-3 rounded-3 position-relative" style={{ minHeight: '300px', background: 'rgba(0,0,0,0.2)' }}>
+          <div className="card p-3 h-100 d-flex flex-column" style={{ minHeight: '350px' }}>
+            <h6 className="fw-bold text-color-primary mb-3">AI Response Panel</h6>
+            
+            <div className="flex-grow-1 border border-theme bg-body-tertiary p-3 rounded-3 position-relative" style={{ minHeight: '260px' }}>
               {loading ? (
                 <div className="d-flex flex-column align-items-center justify-content-center position-absolute top-50 start-50 translate-middle">
-                  <div className="spinner-border text-primary mb-2" role="status"></div>
-                  <span className="text-color-secondary small">Gemini generating response...</span>
+                  <div className="career-spinner mb-2" />
+                  <span className="text-color-muted small">Gemini generating response...</span>
                 </div>
               ) : result ? (
-                <pre className="text-color-primary m-0" style={{ whiteSpace: 'pre-wrap', fontFamily: 'inherit' }}>
+                <pre className="text-color-primary m-0 small" style={{ whiteSpace: 'pre-wrap', fontFamily: 'var(--mono)', lineHeight: '1.6' }}>
                   {result}
                 </pre>
               ) : (
-                <div className="text-color-muted text-center position-absolute top-50 start-50 translate-middle">
-                  <i className="bi bi-robot fs-1 d-block mb-2"></i>
-                  <span>AI response will stream here once executed.</span>
+                <div className="text-color-muted text-center position-absolute top-50 start-50 translate-middle w-75">
+                  <i className="bi bi-robot fs-1 d-block mb-1 text-color-muted"></i>
+                  <span className="small text-color-secondary">Response output will show here.</span>
                 </div>
               )}
             </div>

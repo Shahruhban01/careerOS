@@ -11,6 +11,14 @@ import aiRoutes from './routes/aiRoutes.js';
 import resumeRoutes from './routes/resumeRoutes.js';
 import jobRoutes from './routes/jobRoutes.js';
 import dashboardRoutes from './routes/dashboardRoutes.js';
+import interviewRoutes from './routes/interviewRoutes.js';
+import companyRoutes from './routes/companyRoutes.js';
+import documentRoutes from './routes/documentRoutes.js';
+import discoveryRoutes from './routes/discoveryRoutes.js';
+import analyticsRoutes from './routes/analyticsRoutes.js';
+import notificationRoutes from './routes/notificationRoutes.js';
+import settingsRoutes from './routes/settingsRoutes.js';
+import adminRoutes from './routes/adminRoutes.js';
 
 const app = express();
 
@@ -57,6 +65,14 @@ app.use('/api/v1/ai', aiRoutes);
 app.use('/api/v1/resumes', resumeRoutes);
 app.use('/api/v1/jobs', jobRoutes);
 app.use('/api/v1/dashboard', dashboardRoutes);
+app.use('/api/v1/interviews', interviewRoutes);
+app.use('/api/v1/companies', companyRoutes);
+app.use('/api/v1/documents', documentRoutes);
+app.use('/api/v1/discovery', discoveryRoutes);
+app.use('/api/v1/analytics', analyticsRoutes);
+app.use('/api/v1/notifications', notificationRoutes);
+app.use('/api/v1/settings', settingsRoutes);
+app.use('/api/v1/admin', adminRoutes);
 
 // Fallback 404
 app.all('*', (req, res, next) => {

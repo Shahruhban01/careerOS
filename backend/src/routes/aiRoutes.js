@@ -1,17 +1,26 @@
 import express from 'express';
-import Joi from 'joi';
-import { testAi } from '../controllers/aiController.js';
+import {
+  testAi,
+  generateCoverLetter,
+  generateInterviewPrep,
+  generateSalaryEstimate,
+  generateResumeMatch,
+  generateCareerReport,
+  generateCareerAdvice
+} from '../controllers/aiController.js';
 import { protect } from '../middlewares/auth.js';
-import validate from '../middlewares/validator.js';
 
 const router = express.Router();
 
-const aiPromptSchema = Joi.object({
-  prompt: Joi.string().required(),
-  systemInstruction: Joi.string().allow('').optional(),
-});
+// All AI endpoints are protected
+router.use(protect);
 
-// Protected AI endpoint
-router.post('/test', protect, validate(aiPromptSchema), testAi);
+router.post('/test', testAi);
+router.post('/cover-letter', generateCoverLetter);
+router.post('/interview-prep', generateInterviewPrep);
+router.post('/salary-estimate', generateSalaryEstimate);
+router.post('/resume-match', generateResumeMatch);
+router.post('/career-report', generateCareerReport);
+router.post('/career-advice', generateCareerAdvice);
 
 export default router;

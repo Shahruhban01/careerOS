@@ -1,217 +1,182 @@
 import mongoose from 'mongoose';
-import Interview, { INTERVIEW_ROUNDS, INTERVIEW_RESULTS } from '../models/Interview.js';
+import Interview from '../models/Interview.js';
+import JobApplication from '../models/JobApplication.js';
 import AppError from '../utils/AppError.js';
 import logger from '../utils/logger.js';
 
-// ── In-memory mock ────────────────────────────────────────────────────────────
+// In-Memory Mock Fallback Database
 const mockInterviews = new Map();
-const getDb = () => (mongoose.connection.readyState === 1 ? Interview : null);
-const mockForUser = (uid) => Array.from(mockInterviews.values()).filter((i) => i.user === uid.toString());
+
+const getInterviewModel = () => (mongoose.connection.readyState === 1 ? Interview : null);
+
+const getMockInterviewsForUser = (userId) => 
+  Array.from(mockInterviews.values()).filter((i) => i.user === userId.toString());
+
 const mockCreate = (data) => {
-  const id = 'mock_iv_' + Math.random().toString(36).substring(2, 10);
+  const id = 'mock_interview_' + Math.random().toString(36).substring(2, 11);
   const now = new Date();
-  const iv = { ...data, _id: id, createdAt: now, updatedAt: now };
-  mockInterviews.set(id, iv);
-  return iv;
+  const interview = {
+    ...data,
+    _id: id,
+    createdAt: now,
+    updatedAt: now,
+  };
+  mockInterviews.set(id, interview);
+  return interview;
 };
 
-// ── Create Interview ──────────────────────────────────────────────────────────
+// ── Create Interview ─────────────────────────────────────────────────────────
 export const createInterview = async (req, res, next) => {
   try {
     const userId = req.user._id || req.user.id;
-    const Db = getDb();
-    const payload = { ...req.body, user: userId.toString() };
-    let iv;
-    if (Db) {
-      iv = await Db.create(payload);
-      iv = await Db.findById(iv._id).populate('job', 'company jobTitle status').lean();
+    const InterviewDb = getInterviewModel();
+
+    const payload = {
+      ...req.body,
+      user: userId.toString(),
+    };
+
+    let interview;
+    if (InterviewDb) {
+      interview = await InterviewDb.create(payload);
+      interview = await InterviewDb.findById(interview._id).populate('jobApplication', 'company jobTitle status');
     } else {
-      iv = mockCreate(payload);
+      interview = mockCreate(payload);
     }
-    logger.info(`[INTERVIEW] Created: ${iv.company} R${iv.roundNumber} for user ${userId}`);
-    return res.status(201).json({ status: 'success', data: { interview: iv } });
-  } catch (err) { next(err); }
+
+    logger.info(`[INTERVIEW] Created: "${interview.company} - ${interview.round}" for user ${userId}`);
+    return res.status(201).json({ status: 'success', data: { interview } });
+  } catch (err) {
+    next(err);
+  }
 };
 
-// ── Get All Interviews ────────────────────────────────────────────────────────
+// ── Get All Interviews ───────────────────────────────────────────────────────
 export const getInterviews = async (req, res, next) => {
   try {
     const userId = req.user._id || req.user.id;
-    const { upcoming, result, company, sort = 'date' } = req.query;
-    const Db = getDb();
-    let interviews;
-    const now = new Date();
+    const { company, result } = req.query;
+    const InterviewDb = getInterviewModel();
 
-    if (Db) {
+    let interviews;
+    if (InterviewDb) {
       const query = { user: userId };
-      if (result) query.result = result;
       if (company) query.company = { $regex: company, $options: 'i' };
-      if (upcoming === 'true') query.date = { $gte: now };
-      interviews = await Db.find(query)
-        .populate('job', 'company jobTitle status')
-        .sort(sort === 'date' ? { date: upcoming === 'true' ? 1 : -1 } : { createdAt: -1 })
+      if (result) query.result = result;
+
+      interviews = await InterviewDb.find(query)
+        .populate('jobApplication', 'company jobTitle status')
+        .sort({ date: 1 })
         .lean();
     } else {
-      interviews = mockForUser(userId);
-      if (result) interviews = interviews.filter((i) => i.result === result);
-      if (company) interviews = interviews.filter((i) => i.company.toLowerCase().includes(company.toLowerCase()));
-      if (upcoming === 'true') interviews = interviews.filter((i) => new Date(i.date) >= now);
-      interviews.sort((a, b) => (upcoming === 'true' ? new Date(a.date) - new Date(b.date) : new Date(b.date) - new Date(a.date)));
+      interviews = getMockInterviewsForUser(userId);
+      if (company) {
+        const c = company.toLowerCase();
+        interviews = interviews.filter((i) => i.company?.toLowerCase().includes(c));
+      }
+      if (result) {
+        interviews = interviews.filter((i) => i.result === result);
+      }
+      interviews.sort((a, b) => new Date(a.date) - new Date(b.date));
     }
-
-    // Group upcoming vs past
-    const upcomingList = interviews.filter((i) => new Date(i.date) >= now);
-    const pastList = interviews.filter((i) => new Date(i.date) < now);
 
     return res.status(200).json({
       status: 'success',
-      results: interviews.length,
-      data: { interviews, upcoming: upcomingList, past: pastList },
+      data: { interviews },
     });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 };
 
-// ── Get Single Interview ──────────────────────────────────────────────────────
+// ── Get Single Interview ─────────────────────────────────────────────────────
 export const getInterviewById = async (req, res, next) => {
   try {
-    const { id } = req.params;
     const userId = req.user._id || req.user.id;
-    const Db = getDb();
-    let iv;
-    if (Db) {
-      iv = await Db.findOne({ _id: id, user: userId }).populate('job', 'company jobTitle status').lean();
+    const InterviewDb = getInterviewModel();
+
+    let interview;
+    if (InterviewDb) {
+      interview = await InterviewDb.findOne({ _id: req.params.id, user: userId })
+        .populate('jobApplication', 'company jobTitle status');
     } else {
-      const m = mockInterviews.get(id);
-      if (m && m.user === userId.toString()) iv = m;
+      interview = mockInterviews.get(req.params.id);
+      if (interview && interview.user !== userId.toString()) {
+        interview = null;
+      }
     }
-    if (!iv) return next(new AppError('Interview not found', 404));
-    return res.status(200).json({ status: 'success', data: { interview: iv } });
-  } catch (err) { next(err); }
+
+    if (!interview) {
+      return next(new AppError('No interview record found with that ID', 404));
+    }
+
+    return res.status(200).json({ status: 'success', data: { interview } });
+  } catch (err) {
+    next(err);
+  }
 };
 
-// ── Update Interview ──────────────────────────────────────────────────────────
+// ── Update Interview ─────────────────────────────────────────────────────────
 export const updateInterview = async (req, res, next) => {
   try {
-    const { id } = req.params;
     const userId = req.user._id || req.user.id;
-    const Db = getDb();
-    const updates = { ...req.body };
-    delete updates.user;
-    let iv;
-    if (Db) {
-      iv = await Db.findOneAndUpdate({ _id: id, user: userId }, updates, { new: true, runValidators: true })
-        .populate('job', 'company jobTitle status').lean();
+    const InterviewDb = getInterviewModel();
+
+    let interview;
+    if (InterviewDb) {
+      interview = await InterviewDb.findOneAndUpdate(
+        { _id: req.params.id, user: userId },
+        req.body,
+        { new: true, runValidators: true }
+      ).populate('jobApplication', 'company jobTitle status');
     } else {
-      const m = mockInterviews.get(id);
-      if (!m || m.user !== userId.toString()) return next(new AppError('Interview not found', 404));
-      Object.assign(m, updates, { updatedAt: new Date() });
-      mockInterviews.set(id, m);
-      iv = m;
+      const existing = mockInterviews.get(req.params.id);
+      if (existing && existing.user === userId.toString()) {
+        interview = {
+          ...existing,
+          ...req.body,
+          updatedAt: new Date(),
+        };
+        mockInterviews.set(req.params.id, interview);
+      }
     }
-    if (!iv) return next(new AppError('Interview not found', 404));
-    logger.info(`[INTERVIEW] Updated: ${id}`);
-    return res.status(200).json({ status: 'success', data: { interview: iv } });
-  } catch (err) { next(err); }
+
+    if (!interview) {
+      return next(new AppError('No interview record found with that ID to update', 404));
+    }
+
+    logger.info(`[INTERVIEW] Updated: "${interview.company} - ${interview.round}" for user ${userId}`);
+    return res.status(200).json({ status: 'success', data: { interview } });
+  } catch (err) {
+    next(err);
+  }
 };
 
-// ── Delete Interview ──────────────────────────────────────────────────────────
+// ── Delete Interview ─────────────────────────────────────────────────────────
 export const deleteInterview = async (req, res, next) => {
   try {
-    const { id } = req.params;
     const userId = req.user._id || req.user.id;
-    const Db = getDb();
+    const InterviewDb = getInterviewModel();
+
     let deleted = false;
-    if (Db) {
-      const r = await Db.findOneAndDelete({ _id: id, user: userId });
-      deleted = !!r;
+    if (InterviewDb) {
+      const resDb = await InterviewDb.deleteOne({ _id: req.params.id, user: userId });
+      deleted = resDb.deletedCount > 0;
     } else {
-      const m = mockInterviews.get(id);
-      if (m && m.user === userId.toString()) { mockInterviews.delete(id); deleted = true; }
+      const existing = mockInterviews.get(req.params.id);
+      if (existing && existing.user === userId.toString()) {
+        mockInterviews.delete(req.params.id);
+        deleted = true;
+      }
     }
-    if (!deleted) return next(new AppError('Interview not found', 404));
-    logger.info(`[INTERVIEW] Deleted: ${id}`);
+
+    if (!deleted) {
+      return next(new AppError('No interview record found with that ID to delete', 404));
+    }
+
+    logger.info(`[INTERVIEW] Deleted: ID ${req.params.id} for user ${userId}`);
     return res.status(204).json({ status: 'success', data: null });
-  } catch (err) { next(err); }
-};
-
-// ── Add Question to Interview ─────────────────────────────────────────────────
-export const addQuestion = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user._id || req.user.id;
-    const Db = getDb();
-    let iv;
-    if (Db) {
-      iv = await Db.findOneAndUpdate(
-        { _id: id, user: userId },
-        { $push: { questions: req.body } },
-        { new: true }
-      ).lean();
-    } else {
-      const m = mockInterviews.get(id);
-      if (!m || m.user !== userId.toString()) return next(new AppError('Not found', 404));
-      m.questions = [...(m.questions || []), { ...req.body, _id: Date.now().toString() }];
-      mockInterviews.set(id, m);
-      iv = m;
-    }
-    if (!iv) return next(new AppError('Interview not found', 404));
-    return res.status(200).json({ status: 'success', data: { interview: iv } });
-  } catch (err) { next(err); }
-};
-
-// ── Add Coding Problem ────────────────────────────────────────────────────────
-export const addCodingProblem = async (req, res, next) => {
-  try {
-    const { id } = req.params;
-    const userId = req.user._id || req.user.id;
-    const Db = getDb();
-    let iv;
-    if (Db) {
-      iv = await Db.findOneAndUpdate(
-        { _id: id, user: userId },
-        { $push: { codingProblems: req.body } },
-        { new: true }
-      ).lean();
-    } else {
-      const m = mockInterviews.get(id);
-      if (!m || m.user !== userId.toString()) return next(new AppError('Not found', 404));
-      m.codingProblems = [...(m.codingProblems || []), { ...req.body, _id: Date.now().toString() }];
-      mockInterviews.set(id, m);
-      iv = m;
-    }
-    if (!iv) return next(new AppError('Interview not found', 404));
-    return res.status(200).json({ status: 'success', data: { interview: iv } });
-  } catch (err) { next(err); }
-};
-
-// ── Get Stats ─────────────────────────────────────────────────────────────────
-export const getInterviewStats = async (req, res, next) => {
-  try {
-    const userId = req.user._id || req.user.id;
-    const Db = getDb();
-    const now = new Date();
-    let interviews;
-    if (Db) {
-      interviews = await Db.find({ user: userId }).select('result round date company').lean();
-    } else {
-      interviews = mockForUser(userId);
-    }
-
-    const byResult = {};
-    INTERVIEW_RESULTS.forEach((r) => { byResult[r] = 0; });
-    interviews.forEach((i) => { if (byResult[i.result] !== undefined) byResult[i.result]++; });
-
-    const byRound = {};
-    INTERVIEW_ROUNDS.forEach((r) => { byRound[r] = 0; });
-    interviews.forEach((i) => { if (byRound[i.round] !== undefined) byRound[i.round]++; });
-
-    const upcomingCount = interviews.filter((i) => new Date(i.date) >= now).length;
-    const total = interviews.length;
-    const passRate = total > 0 ? Math.round((byResult['Passed'] / total) * 100) : 0;
-
-    return res.status(200).json({
-      status: 'success',
-      data: { total, upcomingCount, byResult, byRound, passRate },
-    });
-  } catch (err) { next(err); }
+  } catch (err) {
+    next(err);
+  }
 };

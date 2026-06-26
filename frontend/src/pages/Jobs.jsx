@@ -1,5 +1,10 @@
 import React, { useState, useEffect, useCallback, useRef } from 'react';
 import { getResumes } from '../api/resumeApi.js';
+import { useToast } from '../context/ToastContext.jsx';
+import PageHeader from '../components/PageHeader.jsx';
+import StatCard from '../components/StatCard.jsx';
+import DataTable from '../components/DataTable.jsx';
+import EmptyState from '../components/EmptyState.jsx';
 import {
   getJobs,
   getJobStats,
@@ -16,25 +21,25 @@ import {
 
 // ─── Constants ────────────────────────────────────────────────────────────────
 const STAGE_COLORS = {
-  Wishlist:  { bg: 'rgba(99,102,241,0.12)',  border: 'rgba(99,102,241,0.35)',  text: '#818cf8' },
-  Saved:     { bg: 'rgba(168,85,247,0.12)', border: 'rgba(168,85,247,0.35)', text: '#c084fc' },
-  Applied:   { bg: 'rgba(59,130,246,0.12)', border: 'rgba(59,130,246,0.35)', text: '#60a5fa' },
-  Viewed:    { bg: 'rgba(14,165,233,0.12)', border: 'rgba(14,165,233,0.35)', text: '#38bdf8' },
-  Callback:  { bg: 'rgba(20,184,166,0.12)', border: 'rgba(20,184,166,0.35)', text: '#2dd4bf' },
-  OA:        { bg: 'rgba(234,179,8,0.12)',  border: 'rgba(234,179,8,0.35)',  text: '#facc15' },
-  HR:        { bg: 'rgba(249,115,22,0.12)', border: 'rgba(249,115,22,0.35)', text: '#fb923c' },
-  Technical: { bg: 'rgba(239,68,68,0.12)',  border: 'rgba(239,68,68,0.35)',  text: '#f87171' },
-  Manager:   { bg: 'rgba(236,72,153,0.12)', border: 'rgba(236,72,153,0.35)', text: '#f472b6' },
-  Offer:     { bg: 'rgba(16,185,129,0.15)', border: 'rgba(16,185,129,0.4)',  text: '#34d399' },
-  Joined:    { bg: 'rgba(16,185,129,0.22)', border: 'rgba(16,185,129,0.5)',  text: '#10b981' },
-  Rejected:  { bg: 'rgba(107,114,128,0.12)',border: 'rgba(107,114,128,0.3)', text: '#9ca3af' },
+  Wishlist:  { bg: 'bg-secondary-subtle',  border: 'border-secondary-subtle',  text: 'text-secondary-emphasis' },
+  Saved:     { bg: 'bg-secondary-subtle',  border: 'border-secondary-subtle',  text: 'text-secondary-emphasis' },
+  Applied:   { bg: 'bg-primary-subtle', border: 'border-primary-subtle', text: 'text-primary-emphasis' },
+  Viewed:    { bg: 'bg-info-subtle',    border: 'border-info-subtle',    text: 'text-info-emphasis' },
+  Callback:  { bg: 'bg-info-subtle',    border: 'border-info-subtle',    text: 'text-info-emphasis' },
+  OA:        { bg: 'bg-warning-subtle', border: 'border-warning-subtle', text: 'text-warning-emphasis' },
+  HR:        { bg: 'bg-warning-subtle', border: 'border-warning-subtle', text: 'text-warning-emphasis' },
+  Technical: { bg: 'bg-danger-subtle',  border: 'border-danger-subtle',  text: 'text-danger-emphasis' },
+  Manager:   { bg: 'bg-danger-subtle',  border: 'border-danger-subtle',  text: 'text-danger-emphasis' },
+  Offer:     { bg: 'bg-success-subtle', border: 'border-success-subtle', text: 'text-success-emphasis' },
+  Joined:    { bg: 'bg-success-subtle', border: 'border-success-subtle', text: 'text-success-emphasis' },
+  Rejected:  { bg: 'bg-body-secondary',   border: 'border-theme',          text: 'text-muted' },
 };
 
 const PRIORITY_CONFIG = {
-  Low:    { color: '#6b7280', icon: 'bi-arrow-down-circle'  },
-  Medium: { color: '#f59e0b', icon: 'bi-dash-circle'        },
-  High:   { color: '#ef4444', icon: 'bi-arrow-up-circle'    },
-  Dream:  { color: '#a855f7', icon: 'bi-star-fill'          },
+  Low:    { color: '#6b7280', icon: 'bi-arrow-down-circle-fill'  },
+  Medium: { color: '#f59e0b', icon: 'bi-dash-circle-fill'        },
+  High:   { color: '#ef4444', icon: 'bi-arrow-up-circle-fill'    },
+  Dream:  { color: '#a855f7', icon: 'bi-star-fill'               },
 };
 
 const KANBAN_GROUPS = [
@@ -52,29 +57,6 @@ const fmtSalary = (min, max, cur = 'USD') => {
   if (min && max) return `${cur} ${fmt(min)}–${fmt(max)}`;
   if (min) return `${cur} ${fmt(min)}+`;
   return `${cur} up to ${fmt(max)}`;
-};
-
-// ─── Toast ────────────────────────────────────────────────────────────────────
-const Toast = ({ toast }) => {
-  if (!toast) return null;
-  const isErr = toast.type === 'error';
-  return (
-    <div className="position-fixed top-0 end-0 m-4" style={{ zIndex: 9999, animation: 'slideIn 0.3s ease' }}>
-      <div
-        className="d-flex align-items-center gap-2 px-4 py-3 rounded-3 shadow-lg"
-        style={{
-          background: isErr ? 'rgba(239,68,68,0.15)' : 'rgba(16,185,129,0.15)',
-          border: `1px solid ${isErr ? 'rgba(239,68,68,0.4)' : 'rgba(16,185,129,0.4)'}`,
-          color: isErr ? '#fca5a5' : '#6ee7b7',
-          backdropFilter: 'blur(20px)',
-          minWidth: '260px',
-        }}
-      >
-        <i className={`bi ${isErr ? 'bi-exclamation-circle' : 'bi-check-circle'} fs-5`}></i>
-        <span style={{ fontSize: '0.9rem' }}>{toast.msg}</span>
-      </div>
-    </div>
-  );
 };
 
 // ─── Job Form Modal ───────────────────────────────────────────────────────────
@@ -141,8 +123,8 @@ const JobFormModal = ({ job, onClose, onSave }) => {
     }
   };
 
-  const inputCls = 'form-control bg-transparent border-theme text-color-primary';
-  const selectCls = 'form-select bg-transparent border-theme text-color-primary';
+  const inputCls = 'form-control form-glass';
+  const selectCls = 'form-select form-glass';
   const labelCls = 'form-label text-color-secondary small fw-semibold mb-1';
 
   const tabs = [
@@ -154,270 +136,274 @@ const JobFormModal = ({ job, onClose, onSave }) => {
 
   return (
     <div
-      className="position-fixed top-0 start-0 w-100 h-100 d-flex align-items-center justify-content-center"
-      style={{ zIndex: 1050, background: 'rgba(0,0,0,0.6)', backdropFilter: 'blur(8px)' }}
+      className="modal fade show d-block"
+      tabIndex="-1"
+      role="dialog"
+      style={{ background: 'rgba(0,0,0,0.5)', zIndex: 1060 }}
       onClick={(e) => e.target === e.currentTarget && onClose()}
     >
-      <div
-        className="card glass-card w-100 mx-3"
-        style={{ maxWidth: '700px', maxHeight: '90vh', overflowY: 'auto', borderColor: 'rgba(99,102,241,0.3)' }}
-      >
-        {/* Header */}
-        <div className="d-flex justify-content-between align-items-center mb-4">
-          <div className="d-flex align-items-center gap-2">
-            <div className="d-flex align-items-center justify-content-center rounded-3"
-              style={{ width: '40px', height: '40px', background: 'rgba(99,102,241,0.15)', color: 'var(--accent-color)' }}>
-              <i className={`bi ${isEdit ? 'bi-pencil-square' : 'bi-plus-lg'} fs-5`}></i>
+      <div className="modal-dialog modal-dialog-centered modal-lg" role="document">
+        <div className="modal-content border border-theme bg-surface shadow-lg" style={{ borderRadius: '6px' }}>
+          {/* Header */}
+          <div className="modal-header border-bottom border-theme p-3 align-items-center">
+            <div className="d-flex align-items-center gap-2">
+              <div 
+                className="d-flex align-items-center justify-content-center rounded-3 bg-primary-subtle text-primary"
+                style={{ width: '36px', height: '36px' }}
+              >
+                <i className={`bi ${isEdit ? 'bi-pencil-square' : 'bi-plus-lg'} fs-5`}></i>
+              </div>
+              <div>
+                <h5 className="modal-title fw-bold text-color-primary" style={{ fontSize: '1rem' }}>
+                  {isEdit ? 'Edit Application' : 'Add Application'}
+                </h5>
+                <p className="text-color-muted small mb-0" style={{ fontSize: '0.75rem' }}>
+                  {isEdit ? `${job.company} — ${job.jobTitle}` : 'Track a new job opportunity'}
+                </p>
+              </div>
             </div>
-            <div>
-              <h5 className="fw-bold text-color-primary m-0">{isEdit ? 'Edit Application' : 'Add Application'}</h5>
-              <p className="text-color-muted small m-0">{isEdit ? `${job.company} — ${job.jobTitle}` : 'Track a new job opportunity'}</p>
+            <button type="button" className="btn-close" aria-label="Close" onClick={onClose}></button>
+          </div>
+
+          {/* Navigation Tabs */}
+          <div className="px-3 pt-3">
+            <div className="nav nav-pills gap-1 p-1 bg-body-tertiary rounded-3 border border-theme">
+              {tabs.map((tab) => (
+                <button
+                  key={tab.id}
+                  type="button"
+                  className={`nav-link btn btn-sm py-1.5 flex-grow-1 d-flex align-items-center justify-content-center gap-1 border-0 ${activeTab === tab.id ? 'active bg-primary text-white' : 'text-color-secondary bg-transparent'}`}
+                  style={{ fontSize: '0.78rem', borderRadius: '6px' }}
+                  onClick={() => setActiveTab(tab.id)}
+                >
+                  <i className={`bi ${tab.icon}`}></i>
+                  <span>{tab.label}</span>
+                </button>
+              ))}
             </div>
           </div>
-          <button className="btn text-color-muted" onClick={onClose}><i className="bi bi-x-lg"></i></button>
-        </div>
 
-        {/* Tabs */}
-        <div className="d-flex gap-1 mb-4 p-1 rounded-3" style={{ background: 'rgba(255,255,255,0.04)', border: '1px solid rgba(255,255,255,0.08)' }}>
-          {tabs.map((tab) => (
-            <button
-              key={tab.id}
-              type="button"
-              className="btn btn-sm flex-grow-1 d-flex align-items-center justify-content-center gap-1"
-              style={{
-                borderRadius: '8px', fontSize: '0.8rem', border: 'none',
-                background: activeTab === tab.id ? 'var(--accent-gradient)' : 'transparent',
-                color: activeTab === tab.id ? 'white' : 'var(--text-secondary)',
-                transition: 'all 0.2s',
-              }}
-              onClick={() => setActiveTab(tab.id)}
-            >
-              <i className={`bi ${tab.icon}`}></i>
-              <span className="d-none d-sm-inline">{tab.label}</span>
-            </button>
-          ))}
-        </div>
-
-        <form onSubmit={handleSubmit}>
-          {/* Tab: Basic */}
-          {activeTab === 'basic' && (
-            <div className="row g-3">
-              <div className="col-12 col-md-6">
-                <label className={labelCls}>Company *</label>
-                <input className={inputCls} placeholder="e.g. Google, Stripe, Notion" value={form.company} onChange={(e) => set('company', e.target.value)} required />
-              </div>
-              <div className="col-12 col-md-6">
-                <label className={labelCls}>Job Title *</label>
-                <input className={inputCls} placeholder="e.g. Senior Frontend Engineer" value={form.jobTitle} onChange={(e) => set('jobTitle', e.target.value)} required />
-              </div>
-              <div className="col-12 col-md-6">
-                <label className={labelCls}>Location</label>
-                <input className={inputCls} placeholder="e.g. Bangalore, Mumbai" value={form.location} onChange={(e) => set('location', e.target.value)} />
-              </div>
-              <div className="col-12 col-md-6">
-                <label className={labelCls}>Work Type</label>
-                <select className={selectCls} value={form.locationType} onChange={(e) => set('locationType', e.target.value)}>
-                  {LOCATION_TYPES.map((t) => <option key={t} value={t}>{t || 'Select...'}</option>)}
-                </select>
-              </div>
-              <div className="col-12 col-md-6">
-                <label className={labelCls}>Platform</label>
-                <input className={inputCls} list="platforms-list" placeholder="e.g. LinkedIn, Naukri" value={form.platform} onChange={(e) => set('platform', e.target.value)} />
-                <datalist id="platforms-list">{PLATFORMS.map((p) => <option key={p} value={p} />)}</datalist>
-              </div>
-              <div className="col-12 col-md-6">
-                <label className={labelCls}>Job URL</label>
-                <input type="url" className={inputCls} placeholder="https://..." value={form.jobUrl} onChange={(e) => set('jobUrl', e.target.value)} />
-              </div>
-              <div className="col-12">
-                <label className={labelCls}>Job Description</label>
-                <textarea className={inputCls} rows="4" placeholder="Paste the job description here for reference..." value={form.description} onChange={(e) => set('description', e.target.value)} style={{ resize: 'vertical' }} />
-              </div>
-            </div>
-          )}
-
-          {/* Tab: Details */}
-          {activeTab === 'details' && (
-            <div className="row g-3">
-              <div className="col-12 col-md-6">
-                <label className={labelCls}>Industry</label>
-                <input className={inputCls} placeholder="e.g. FinTech, EdTech, SaaS" value={form.industry} onChange={(e) => set('industry', e.target.value)} />
-              </div>
-              <div className="col-12 col-md-6">
-                <label className={labelCls}>Company Type</label>
-                <select className={selectCls} value={form.companyType} onChange={(e) => set('companyType', e.target.value)}>
-                  {COMPANY_TYPES.map((t) => <option key={t} value={t}>{t || 'Select...'}</option>)}
-                </select>
-              </div>
-              <div className="col-12">
-                <label className={labelCls}>Salary Range</label>
-                <div className="row g-2">
-                  <div className="col-3">
-                    <select className={selectCls} value={form.salaryCurrency} onChange={(e) => set('salaryCurrency', e.target.value)}>
-                      {['USD', 'INR', 'EUR', 'GBP', 'SGD', 'AED'].map((c) => <option key={c}>{c}</option>)}
+          {/* Form Body */}
+          <form onSubmit={handleSubmit}>
+            <div className="modal-body p-3 overflow-y-auto" style={{ maxHeight: '60vh' }}>
+              {/* Tab: Basic */}
+              {activeTab === 'basic' && (
+                <div className="row g-3">
+                  <div className="col-12 col-md-6">
+                    <label className={labelCls}>Company *</label>
+                    <input className={inputCls} placeholder="e.g. Google, Stripe" value={form.company} onChange={(e) => set('company', e.target.value)} required />
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <label className={labelCls}>Job Title *</label>
+                    <input className={inputCls} placeholder="e.g. Frontend Engineer" value={form.jobTitle} onChange={(e) => set('jobTitle', e.target.value)} required />
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <label className={labelCls}>Location</label>
+                    <input className={inputCls} placeholder="e.g. London, Remote" value={form.location} onChange={(e) => set('location', e.target.value)} />
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <label className={labelCls}>Work Type</label>
+                    <select className={selectCls} value={form.locationType} onChange={(e) => set('locationType', e.target.value)}>
+                      {LOCATION_TYPES.map((t) => <option key={t} value={t}>{t || 'Select...'}</option>)}
                     </select>
                   </div>
-                  <div className="col-4">
-                    <input type="number" className={inputCls} placeholder="Min" value={form.salaryMin} onChange={(e) => set('salaryMin', e.target.value)} />
+                  <div className="col-12 col-md-6">
+                    <label className={labelCls}>Platform</label>
+                    <input className={inputCls} list="platforms-list" placeholder="e.g. LinkedIn" value={form.platform} onChange={(e) => set('platform', e.target.value)} />
+                    <datalist id="platforms-list">{PLATFORMS.map((p) => <option key={p} value={p} />)}</datalist>
                   </div>
-                  <div className="col-1 d-flex align-items-center justify-content-center text-color-muted">–</div>
-                  <div className="col-4">
-                    <input type="number" className={inputCls} placeholder="Max" value={form.salaryMax} onChange={(e) => set('salaryMax', e.target.value)} />
+                  <div className="col-12 col-md-6">
+                    <label className={labelCls}>Job URL</label>
+                    <input type="url" className={inputCls} placeholder="https://..." value={form.jobUrl} onChange={(e) => set('jobUrl', e.target.value)} />
+                  </div>
+                  <div className="col-12">
+                    <label className={labelCls}>Job Description</label>
+                    <textarea className={inputCls} rows="4" placeholder="Paste the description details..." value={form.description} onChange={(e) => set('description', e.target.value)} style={{ resize: 'vertical' }} />
                   </div>
                 </div>
-              </div>
-              <div className="col-12">
-                <label className={labelCls}>Experience Required</label>
-                <input className={inputCls} placeholder="e.g. 3-5 years, 2+ years" value={form.experienceRequired} onChange={(e) => set('experienceRequired', e.target.value)} />
-              </div>
-              <div className="col-12">
-                <label className={labelCls}>Resume Used</label>
-                <select className={selectCls} value={form.resumeUsed} onChange={(e) => set('resumeUsed', e.target.value)}>
-                  <option value="" style={{ background: '#1a1a2e' }}>— None selected —</option>
-                  {resumeList.map((r) => (
-                    <option key={r._id} value={r._id} style={{ background: '#1a1a2e' }}>
-                      {r.name}{r.isDefault ? ' ★ Default' : ''}
-                    </option>
-                  ))}
-                </select>
-              </div>
-              <div className="col-12">
-                <label className={labelCls}>Tags (comma-separated)</label>
-                <input className={inputCls} placeholder="e.g. react, node, remote-friendly" value={form.tags} onChange={(e) => set('tags', e.target.value)} />
-              </div>
-              <div className="col-12">
-                <label className={labelCls}>Cover Letter</label>
-                <textarea className={inputCls} rows="4" placeholder="Your cover letter text..." value={form.coverLetter} onChange={(e) => set('coverLetter', e.target.value)} style={{ resize: 'vertical' }} />
-              </div>
-            </div>
-          )}
+              )}
 
-          {/* Tab: Pipeline */}
-          {activeTab === 'pipeline' && (
-            <div className="row g-3">
-              <div className="col-12">
-                <label className={labelCls}>Pipeline Stage</label>
-                <div className="d-flex flex-wrap gap-2 mt-1">
-                  {PIPELINE_STAGES.map((s) => {
-                    const c = STAGE_COLORS[s];
-                    const active = form.status === s;
-                    return (
-                      <button
-                        key={s}
-                        type="button"
-                        onClick={() => set('status', s)}
-                        className="btn btn-sm"
-                        style={{
-                          background: active ? c.bg : 'transparent',
-                          border: `1px solid ${active ? c.border : 'rgba(255,255,255,0.1)'}`,
-                          color: active ? c.text : 'var(--text-muted)',
-                          borderRadius: '20px',
-                          fontSize: '0.8rem',
-                          transition: 'all 0.15s',
-                        }}
-                      >
-                        {s}
-                      </button>
-                    );
-                  })}
+              {/* Tab: Details */}
+              {activeTab === 'details' && (
+                <div className="row g-3">
+                  <div className="col-12 col-md-6">
+                    <label className={labelCls}>Industry</label>
+                    <input className={inputCls} placeholder="e.g. SaaS, Finance" value={form.industry} onChange={(e) => set('industry', e.target.value)} />
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <label className={labelCls}>Company Type</label>
+                    <select className={selectCls} value={form.companyType} onChange={(e) => set('companyType', e.target.value)}>
+                      {COMPANY_TYPES.map((t) => <option key={t} value={t}>{t || 'Select...'}</option>)}
+                    </select>
+                  </div>
+                  <div className="col-12">
+                    <label className={labelCls}>Salary Range</label>
+                    <div className="row g-2">
+                      <div className="col-3">
+                        <select className={selectCls} value={form.salaryCurrency} onChange={(e) => set('salaryCurrency', e.target.value)}>
+                          {['USD', 'INR', 'EUR', 'GBP', 'SGD', 'AED'].map((c) => <option key={c}>{c}</option>)}
+                        </select>
+                      </div>
+                      <div className="col-4">
+                        <input type="number" className={inputCls} placeholder="Min" value={form.salaryMin} onChange={(e) => set('salaryMin', e.target.value)} />
+                      </div>
+                      <div className="col-1 d-flex align-items-center justify-content-center text-color-muted">–</div>
+                      <div className="col-4">
+                        <input type="number" className={inputCls} placeholder="Max" value={form.salaryMax} onChange={(e) => set('salaryMax', e.target.value)} />
+                      </div>
+                    </div>
+                  </div>
+                  <div className="col-12">
+                    <label className={labelCls}>Experience Required</label>
+                    <input className={inputCls} placeholder="e.g. 2+ years" value={form.experienceRequired} onChange={(e) => set('experienceRequired', e.target.value)} />
+                  </div>
+                  <div className="col-12">
+                    <label className={labelCls}>Resume Used</label>
+                    <select className={selectCls} value={form.resumeUsed} onChange={(e) => set('resumeUsed', e.target.value)}>
+                      <option value="">— None selected —</option>
+                      {resumeList.map((r) => (
+                        <option key={r._id} value={r._id}>
+                          {r.name}{r.isDefault ? ' ★ Default' : ''}
+                        </option>
+                      ))}
+                    </select>
+                  </div>
+                  <div className="col-12">
+                    <label className={labelCls}>Tags (comma-separated)</label>
+                    <input className={inputCls} placeholder="e.g. react, remote" value={form.tags} onChange={(e) => set('tags', e.target.value)} />
+                  </div>
+                  <div className="col-12">
+                    <label className={labelCls}>Cover Letter</label>
+                    <textarea className={inputCls} rows="3" placeholder="Cover letter notes..." value={form.coverLetter} onChange={(e) => set('coverLetter', e.target.value)} style={{ resize: 'vertical' }} />
+                  </div>
                 </div>
-              </div>
-              <div className="col-12">
-                <label className={labelCls}>Priority</label>
-                <div className="d-flex gap-2 mt-1">
-                  {PRIORITY_LEVELS.map((p) => {
-                    const cfg = PRIORITY_CONFIG[p];
-                    const active = form.priority === p;
-                    return (
-                      <button
-                        key={p}
-                        type="button"
-                        onClick={() => set('priority', p)}
-                        className="btn btn-sm flex-grow-1"
-                        style={{
-                          background: active ? `${cfg.color}20` : 'transparent',
-                          border: `1px solid ${active ? cfg.color : 'rgba(255,255,255,0.1)'}`,
-                          color: active ? cfg.color : 'var(--text-muted)',
-                          borderRadius: '10px',
-                          fontSize: '0.8rem',
-                          transition: 'all 0.15s',
-                        }}
-                      >
-                        <i className={`bi ${cfg.icon} me-1`}></i>{p}
-                      </button>
-                    );
-                  })}
+              )}
+
+              {/* Tab: Pipeline */}
+              {activeTab === 'pipeline' && (
+                <div className="row g-3">
+                  <div className="col-12">
+                    <label className={labelCls}>Pipeline Stage</label>
+                    <div className="d-flex flex-wrap gap-2 mt-1">
+                      {PIPELINE_STAGES.map((s) => {
+                        const active = form.status === s;
+                        return (
+                          <button
+                            key={s}
+                            type="button"
+                            onClick={() => set('status', s)}
+                            className={`btn btn-sm rounded-pill ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
+                            style={{ fontSize: '0.78rem' }}
+                          >
+                            {s}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="col-12">
+                    <label className={labelCls}>Priority</label>
+                    <div className="d-flex gap-2 mt-1">
+                      {PRIORITY_LEVELS.map((p) => {
+                        const cfg = PRIORITY_CONFIG[p];
+                        const active = form.priority === p;
+                        return (
+                          <button
+                            key={p}
+                            type="button"
+                            onClick={() => set('priority', p)}
+                            className={`btn btn-sm flex-grow-1 rounded-2 ${active ? 'btn-primary' : 'btn-outline-secondary'}`}
+                            style={{ fontSize: '0.78rem' }}
+                          >
+                            <i className={`bi ${cfg.icon} me-1`}></i>{p}
+                          </button>
+                        );
+                      })}
+                    </div>
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <label className={labelCls}>Applied Date</label>
+                    <input type="date" className={inputCls} value={form.appliedDate} onChange={(e) => set('appliedDate', e.target.value)} />
+                  </div>
+                  <div className="col-12 col-md-6">
+                    <label className={labelCls}>Deadline</label>
+                    <input type="date" className={inputCls} value={form.deadline} onChange={(e) => set('deadline', e.target.value)} />
+                  </div>
                 </div>
-              </div>
-              <div className="col-12 col-md-6">
-                <label className={labelCls}>Applied Date</label>
-                <input type="date" className={inputCls} value={form.appliedDate} onChange={(e) => set('appliedDate', e.target.value)} />
-              </div>
-              <div className="col-12 col-md-6">
-                <label className={labelCls}>Deadline</label>
-                <input type="date" className={inputCls} value={form.deadline} onChange={(e) => set('deadline', e.target.value)} />
-              </div>
-            </div>
-          )}
+              )}
 
-          {/* Tab: Notes */}
-          {activeTab === 'notes' && (
-            <div>
-              <label className={labelCls}>Notes</label>
-              <textarea
-                className={inputCls}
-                rows="10"
-                placeholder="Add any notes about this application — referral contacts, interview tips, follow-up dates..."
-                value={form.notes}
-                onChange={(e) => set('notes', e.target.value)}
-                style={{ resize: 'vertical' }}
-              />
-              <p className="text-color-muted small mt-2">
-                <i className="bi bi-lightbulb me-1"></i>
-                Tip: Note the recruiter name, their LinkedIn, and when you last contacted them.
-              </p>
+              {/* Tab: Notes */}
+              {activeTab === 'notes' && (
+                <div>
+                  <label className={labelCls}>Notes</label>
+                  <textarea
+                    className={inputCls}
+                    rows="8"
+                    placeholder="Add interview logs, recruiter contacts..."
+                    value={form.notes}
+                    onChange={(e) => set('notes', e.target.value)}
+                    style={{ resize: 'vertical' }}
+                  />
+                  <p className="text-color-muted small mt-2">
+                    <i className="bi bi-lightbulb me-1"></i>
+                    Tip: Track contact details and dates of recent communications here.
+                  </p>
+                </div>
+              )}
             </div>
-          )}
 
-          {/* Footer Actions */}
-          <div className="d-flex justify-content-end gap-2 mt-4 pt-3" style={{ borderTop: '1px solid rgba(255,255,255,0.08)' }}>
-            <button type="button" className="btn btn-outline-secondary" onClick={onClose}>Cancel</button>
-            <button
-              type="submit"
-              className="btn fw-semibold px-4"
-              disabled={saving || !form.company.trim() || !form.jobTitle.trim()}
-              style={{ background: 'var(--accent-gradient)', border: 'none', color: 'white', borderRadius: '10px' }}
-            >
-              {saving ? <span className="spinner-border spinner-border-sm me-2" /> : <i className="bi bi-check-lg me-2"></i>}
-              {isEdit ? 'Save Changes' : 'Add Application'}
-            </button>
-          </div>
-        </form>
+            {/* Footer */}
+            <div className="modal-footer border-top border-theme p-3">
+              <button type="button" className="btn btn-sm btn-outline-secondary" onClick={onClose}>
+                Cancel
+              </button>
+              <button
+                type="submit"
+                className="btn btn-sm btn-primary px-4"
+                disabled={saving || !form.company.trim() || !form.jobTitle.trim()}
+              >
+                {saving ? (
+                  <span className="spinner-border spinner-border-sm" role="status"></span>
+                ) : (
+                  <>
+                    <i className="bi bi-check-lg me-1"></i>
+                    <span>{isEdit ? 'Save Changes' : 'Add Application'}</span>
+                  </>
+                )}
+              </button>
+            </div>
+          </form>
+        </div>
       </div>
     </div>
   );
 };
 
 // ─── Status Badge ─────────────────────────────────────────────────────────────
-const StatusBadge = ({ status, sm }) => {
+const StatusBadge = ({ status }) => {
   const c = STAGE_COLORS[status] || STAGE_COLORS.Wishlist;
   return (
-    <span style={{
-      background: c.bg, border: `1px solid ${c.border}`, color: c.text,
-      borderRadius: '20px', padding: sm ? '2px 8px' : '3px 10px', fontSize: sm ? '0.7rem' : '0.75rem',
-      whiteSpace: 'nowrap',
-    }}>
+    <span className={`badge ${c.bg} ${c.text} border ${c.border} rounded-pill py-1 px-2.5`} style={{ fontSize: '0.7rem' }}>
       {status}
     </span>
   );
 };
 
+const PRIORITY_CLASSES = {
+  Low:    'text-secondary',
+  Medium: 'text-warning',
+  High:   'text-danger',
+  Dream:  'text-primary',
+};
+
 // ─── Priority Badge ───────────────────────────────────────────────────────────
 const PriorityBadge = ({ priority }) => {
   const c = PRIORITY_CONFIG[priority] || PRIORITY_CONFIG.Medium;
+  const colorClass = PRIORITY_CLASSES[priority] || 'text-secondary';
   return (
-    <span style={{ color: c.color, fontSize: '0.75rem', whiteSpace: 'nowrap' }}>
-      <i className={`bi ${c.icon} me-1`}></i>{priority}
+    <span className={`${colorClass} d-inline-flex align-items-center gap-1`} style={{ fontSize: '0.75rem', fontWeight: 500 }}>
+      <i className={`bi ${c.icon}`}></i>
+      <span>{priority}</span>
     </span>
   );
 };
@@ -428,9 +414,11 @@ const KanbanCard = ({ job, onEdit, onDelete, onStatusChange, stages }) => {
   const menuRef = useRef(null);
 
   useEffect(() => {
-    const h = (e) => { if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false); };
-    document.addEventListener('mousedown', h);
-    return () => document.removeEventListener('mousedown', h);
+    const clickOutside = (e) => {
+      if (menuRef.current && !menuRef.current.contains(e.target)) setMenuOpen(false);
+    };
+    document.addEventListener('mousedown', clickOutside);
+    return () => document.removeEventListener('mousedown', clickOutside);
   }, []);
 
   const salary = fmtSalary(job.salaryMin, job.salaryMax, job.salaryCurrency);
@@ -438,75 +426,97 @@ const KanbanCard = ({ job, onEdit, onDelete, onStatusChange, stages }) => {
 
   return (
     <div
-      className="p-3 mb-2 rounded-3 position-relative"
-      style={{
-        background: 'rgba(255,255,255,0.03)',
-        border: '1px solid rgba(255,255,255,0.07)',
-        cursor: 'default',
-        transition: 'border-color 0.2s',
-      }}
-      onMouseEnter={(e) => e.currentTarget.style.borderColor = 'rgba(99,102,241,0.3)'}
-      onMouseLeave={(e) => e.currentTarget.style.borderColor = 'rgba(255,255,255,0.07)'}
+      className="card p-3 mb-2 border border-theme bg-surface shadow-sm"
+      style={{ transition: 'border-color 0.15s ease-in-out' }}
+      onMouseEnter={(e) => e.currentTarget.classList.add('border-primary')}
+      onMouseLeave={(e) => e.currentTarget.classList.remove('border-primary')}
     >
-      {/* Card Menu */}
-      <div className="position-absolute" style={{ top: '8px', right: '8px' }} ref={menuRef}>
-        <button className="btn btn-sm text-color-muted p-0" style={{ width: '24px', height: '24px', lineHeight: 1 }}
-          onClick={() => setMenuOpen(!menuOpen)}>
-          <i className="bi bi-three-dots" style={{ fontSize: '0.8rem' }}></i>
-        </button>
-        {menuOpen && (
-          <div className="position-absolute rounded-3 py-1 shadow-lg"
-            style={{ right: 0, top: '28px', zIndex: 200, minWidth: '160px', background: 'var(--bg-card)', border: '1px solid rgba(255,255,255,0.12)', backdropFilter: 'blur(20px)' }}>
-            <button className="btn btn-sm w-100 text-start px-3 py-2 text-color-secondary d-flex gap-2 align-items-center" style={{ background: 'none', border: 'none', fontSize: '0.82rem', borderRadius: 0 }}
-              onClick={() => { onEdit(job); setMenuOpen(false); }}>
-              <i className="bi bi-pencil"></i>Edit
-            </button>
-            {currentIdx > 0 && (
-              <button className="btn btn-sm w-100 text-start px-3 py-2 text-color-secondary d-flex gap-2 align-items-center" style={{ background: 'none', border: 'none', fontSize: '0.82rem', borderRadius: 0 }}
-                onClick={() => { onStatusChange(job._id, stages[currentIdx - 1]); setMenuOpen(false); }}>
-                <i className="bi bi-arrow-left"></i>Move Back
-              </button>
-            )}
-            {currentIdx < stages.length - 1 && (
-              <button className="btn btn-sm w-100 text-start px-3 py-2 text-color-secondary d-flex gap-2 align-items-center" style={{ background: 'none', border: 'none', fontSize: '0.82rem', borderRadius: 0 }}
-                onClick={() => { onStatusChange(job._id, stages[currentIdx + 1]); setMenuOpen(false); }}>
-                <i className="bi bi-arrow-right"></i>Move Forward
-              </button>
-            )}
-            <hr className="my-1" style={{ borderColor: 'rgba(255,255,255,0.08)' }} />
-            <button className="btn btn-sm w-100 text-start px-3 py-2 text-danger d-flex gap-2 align-items-center" style={{ background: 'none', border: 'none', fontSize: '0.82rem', borderRadius: 0 }}
-              onClick={() => { onDelete(job._id); setMenuOpen(false); }}>
-              <i className="bi bi-trash"></i>Delete
-            </button>
+      {/* Card Header & Controls */}
+      <div className="d-flex justify-content-between align-items-start gap-2 mb-1">
+        <div className="pe-3">
+          <div className="fw-semibold text-color-primary lh-sm cursor-pointer" onClick={() => onEdit(job)} style={{ fontSize: '0.85rem' }}>
+            {job.jobTitle}
           </div>
-        )}
-      </div>
+          <div className="text-color-secondary mt-0.5" style={{ fontSize: '0.78rem' }}>
+            <span>{job.company}</span>
+            {job.location && (
+              <span className="text-color-muted ms-1.5">
+                <i className="bi bi-geo-alt me-0.5"></i>{job.location}
+              </span>
+            )}
+          </div>
+        </div>
 
-      {/* Company + Title */}
-      <div className="pe-4 mb-2">
-        <div className="fw-semibold text-color-primary" style={{ fontSize: '0.88rem', lineHeight: 1.3 }}>{job.jobTitle}</div>
-        <div className="text-color-secondary" style={{ fontSize: '0.8rem' }}>
-          <i className="bi bi-building me-1"></i>{job.company}
-          {job.location && <span className="ms-2 text-color-muted"><i className="bi bi-geo-alt me-1"></i>{job.location}</span>}
+        {/* Dropdown Options */}
+        <div className="dropdown" ref={menuRef}>
+          <button
+            className="btn btn-sm text-color-muted p-0 border-0"
+            style={{ width: '22px', height: '22px' }}
+            onClick={() => setMenuOpen(!menuOpen)}
+          >
+            <i className="bi bi-three-dots-vertical"></i>
+          </button>
+          {menuOpen && (
+            <ul className="dropdown-menu show dropdown-menu-end border border-theme shadow p-1 mt-1 position-absolute" style={{ right: 0, top: '100%', zIndex: 1020, fontSize: '0.8rem' }}>
+              <li>
+                <button className="dropdown-item rounded py-1.5" onClick={() => { onEdit(job); setMenuOpen(false); }}>
+                  <i className="bi bi-pencil me-2"></i> Edit Details
+                </button>
+              </li>
+              {currentIdx > 0 && (
+                <li>
+                  <button className="dropdown-item rounded py-1.5" onClick={() => { onStatusChange(job._id, stages[currentIdx - 1]); setMenuOpen(false); }}>
+                    <i className="bi bi-arrow-left me-2"></i> Move Back
+                  </button>
+                </li>
+              )}
+              {currentIdx < stages.length - 1 && (
+                <li>
+                  <button className="dropdown-item rounded py-1.5" onClick={() => { onStatusChange(job._id, stages[currentIdx + 1]); setMenuOpen(false); }}>
+                    <i className="bi bi-arrow-right me-2"></i> Move Forward
+                  </button>
+                </li>
+              )}
+              <li>
+                <hr className="dropdown-divider border-theme my-1" />
+              </li>
+              <li>
+                <button className="dropdown-item text-danger rounded py-1.5" onClick={() => { onDelete(job._id); setMenuOpen(false); }}>
+                  <i className="bi bi-trash me-2"></i> Delete
+                </button>
+              </li>
+            </ul>
+          )}
         </div>
       </div>
 
-      {/* Salary */}
-      {salary && <div className="text-color-muted mb-2" style={{ fontSize: '0.75rem' }}><i className="bi bi-cash me-1"></i>{salary}</div>}
+      {/* Salary Details */}
+      {salary && (
+        <div className="text-color-muted mb-2 small d-flex align-items-center gap-1" style={{ fontSize: '0.74rem' }}>
+          <i className="bi bi-cash"></i>
+          <span>{salary}</span>
+        </div>
+      )}
 
       {/* Tags */}
       {job.tags?.length > 0 && (
         <div className="d-flex flex-wrap gap-1 mb-2">
-          {job.tags.slice(0, 3).map((t, i) => (
-            <span key={i} style={{ fontSize: '0.65rem', padding: '1px 6px', borderRadius: '20px', background: 'rgba(168,85,247,0.1)', color: '#c084fc', border: '1px solid rgba(168,85,247,0.2)' }}>#{t}</span>
+          {job.tags.slice(0, 2).map((t, idx) => (
+            <span key={idx} className="badge bg-body-secondary text-color-secondary border border-theme" style={{ fontSize: '0.68rem', padding: '2px 6px' }}>
+              #{t}
+            </span>
           ))}
         </div>
       )}
 
-      {/* Footer */}
-      <div className="d-flex justify-content-between align-items-center">
+      {/* Footer Info */}
+      <div className="d-flex justify-content-between align-items-center pt-2 border-top border-theme mt-1" style={{ fontSize: '0.75rem' }}>
         <PriorityBadge priority={job.priority} />
-        {job.appliedDate && <span className="text-color-muted" style={{ fontSize: '0.7rem' }}><i className="bi bi-send me-1"></i>{fmtDate(job.appliedDate)}</span>}
+        {job.appliedDate && (
+          <span className="text-color-muted">
+            {fmtDate(job.appliedDate)}
+          </span>
+        )}
       </div>
     </div>
   );
@@ -516,22 +526,23 @@ const KanbanCard = ({ job, onEdit, onDelete, onStatusChange, stages }) => {
 const KanbanColumn = ({ stage, jobs, onEdit, onDelete, onStatusChange, stages }) => {
   const c = STAGE_COLORS[stage];
   return (
-    <div style={{ minWidth: '250px', maxWidth: '280px', flexShrink: 0 }}>
-      {/* Column Header */}
+    <div className="flex-shrink-0" style={{ width: '260px' }}>
+      {/* Column Title */}
       <div className="d-flex align-items-center justify-content-between mb-3 px-1">
         <div className="d-flex align-items-center gap-2">
-          <div style={{ width: '10px', height: '10px', borderRadius: '50%', background: c.text, boxShadow: `0 0 6px ${c.text}` }} />
-          <span className="fw-semibold text-color-primary" style={{ fontSize: '0.875rem' }}>{stage}</span>
+          <span className={`badge rounded-circle p-1 ${c.bg}`} style={{ width: '6px', height: '6px' }} />
+          <span className="fw-bold text-color-primary" style={{ fontSize: '0.82rem' }}>{stage}</span>
         </div>
-        <span className="badge rounded-pill" style={{ background: c.bg, color: c.text, border: `1px solid ${c.border}`, fontSize: '0.72rem' }}>
+        <span className="badge rounded-pill bg-body-secondary text-color-secondary border border-theme" style={{ fontSize: '0.68rem' }}>
           {jobs.length}
         </span>
       </div>
-      {/* Cards */}
-      <div style={{ minHeight: '60px' }}>
+
+      {/* Column Cards */}
+      <div className="d-flex flex-column" style={{ minHeight: '120px' }}>
         {jobs.length === 0 ? (
-          <div className="rounded-3 d-flex align-items-center justify-content-center" style={{ height: '60px', border: `1px dashed ${c.border}`, background: c.bg }}>
-            <span className="text-color-muted" style={{ fontSize: '0.75rem' }}>No applications</span>
+          <div className="rounded-3 d-flex align-items-center justify-content-center py-4 border border-dashed text-color-muted" style={{ borderColor: 'var(--border-color)', backgroundColor: 'var(--bg-app)' }}>
+            <span className="small text-color-muted">No applications</span>
           </div>
         ) : (
           jobs.map((job) => (
@@ -543,77 +554,7 @@ const KanbanColumn = ({ stage, jobs, onEdit, onDelete, onStatusChange, stages })
   );
 };
 
-// ─── List Row ─────────────────────────────────────────────────────────────────
-const ListRow = ({ job, onEdit, onDelete, onStatusChange }) => {
-  const salary = fmtSalary(job.salaryMin, job.salaryMax, job.salaryCurrency);
-
-  return (
-    <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.05)' }}>
-      <td className="py-3 pe-3">
-        <div className="fw-semibold text-color-primary" style={{ fontSize: '0.9rem' }}>{job.company}</div>
-        <div className="text-color-muted" style={{ fontSize: '0.8rem' }}>{job.industry || job.companyType || '—'}</div>
-      </td>
-      <td className="py-3 pe-3">
-        <div className="text-color-primary" style={{ fontSize: '0.875rem' }}>{job.jobTitle}</div>
-        {job.location && <div className="text-color-muted small"><i className="bi bi-geo-alt me-1"></i>{job.location}</div>}
-      </td>
-      <td className="py-3 pe-3"><StatusBadge status={job.status} sm /></td>
-      <td className="py-3 pe-3"><PriorityBadge priority={job.priority} /></td>
-      <td className="py-3 pe-3 text-color-muted" style={{ fontSize: '0.8rem' }}>{salary || '—'}</td>
-      <td className="py-3 pe-3 text-color-muted" style={{ fontSize: '0.8rem' }}>{job.platform || '—'}</td>
-      <td className="py-3 pe-3 text-color-muted" style={{ fontSize: '0.8rem' }}>{fmtDate(job.appliedDate)}</td>
-      <td className="py-3">
-        <div className="d-flex gap-1">
-          <button className="btn btn-sm text-color-muted p-1" title="Edit" onClick={() => onEdit(job)}>
-            <i className="bi bi-pencil" style={{ fontSize: '0.8rem' }}></i>
-          </button>
-          <select
-            className="form-select form-select-sm bg-transparent border-theme text-color-muted"
-            value={job.status}
-            onChange={(e) => onStatusChange(job._id, e.target.value)}
-            style={{ width: '90px', fontSize: '0.72rem', borderColor: 'rgba(255,255,255,0.12)', padding: '2px 6px' }}
-          >
-            {PIPELINE_STAGES.map((s) => <option key={s} value={s} style={{ background: '#1a1a2e' }}>{s}</option>)}
-          </select>
-          <button className="btn btn-sm text-danger p-1" title="Delete" onClick={() => onDelete(job._id)}>
-            <i className="bi bi-trash" style={{ fontSize: '0.8rem' }}></i>
-          </button>
-        </div>
-      </td>
-    </tr>
-  );
-};
-
-// ─── Stats Bar ────────────────────────────────────────────────────────────────
-const StatsBar = ({ stats }) => {
-  if (!stats) return null;
-  const items = [
-    { label: 'Total', value: stats.total, icon: 'bi-briefcase', color: '#6366f1' },
-    { label: 'Interviews', value: stats.interviews, icon: 'bi-people', color: '#a855f7' },
-    { label: 'Offers', value: stats.offers, icon: 'bi-trophy', color: '#10b981' },
-    { label: 'Rejected', value: stats.rejected, icon: 'bi-x-circle', color: '#ef4444' },
-  ];
-  return (
-    <div className="row g-3 mb-4">
-      {items.map((item, i) => (
-        <div key={i} className="col-6 col-sm-3">
-          <div className="card glass-card py-3 px-3 d-flex flex-row align-items-center gap-3">
-            <div className="d-flex align-items-center justify-content-center rounded-3 flex-shrink-0"
-              style={{ width: '40px', height: '40px', background: `${item.color}15`, color: item.color }}>
-              <i className={`bi ${item.icon} fs-5`}></i>
-            </div>
-            <div>
-              <div className="text-color-muted" style={{ fontSize: '0.75rem' }}>{item.label}</div>
-              <div className="fw-bold fs-4 text-color-primary lh-1">{item.value ?? 0}</div>
-            </div>
-          </div>
-        </div>
-      ))}
-    </div>
-  );
-};
-
-// ─── Main Page ────────────────────────────────────────────────────────────────
+// ─── Main Jobs Page Component ──────────────────────────────────────────────────
 const Jobs = () => {
   const [jobs, setJobs] = useState([]);
   const [pipeline, setPipeline] = useState({});
@@ -622,15 +563,11 @@ const Jobs = () => {
   const [view, setView] = useState('kanban'); // 'kanban' | 'list'
   const [showModal, setShowModal] = useState(false);
   const [editJob, setEditJob] = useState(null);
-  const [toast, setToast] = useState(null);
   const [search, setSearch] = useState('');
   const [filterStatus, setFilterStatus] = useState('');
   const [filterPriority, setFilterPriority] = useState('');
 
-  const showToast = (msg, type = 'success') => {
-    setToast({ msg, type });
-    setTimeout(() => setToast(null), 3200);
-  };
+  const { addToast } = useToast();
 
   const fetchAll = useCallback(async () => {
     try {
@@ -640,11 +577,11 @@ const Jobs = () => {
       setPipeline(jobsData.data.pipeline || {});
       setStats(statsData.data);
     } catch {
-      showToast('Failed to load applications', 'error');
+      addToast('Failed to load applications', 'error');
     } finally {
       setLoading(false);
     }
-  }, []);
+  }, [addToast]);
 
   useEffect(() => { fetchAll(); }, [fetchAll]);
 
@@ -653,29 +590,29 @@ const Jobs = () => {
       if (editJob?._id) {
         const res = await updateJob(editJob._id, data);
         setJobs((prev) => prev.map((j) => j._id === editJob._id ? res.data.job : j));
-        showToast('Application updated');
+        addToast('Application details updated successfully!');
       } else {
         const res = await createJob(data);
         setJobs((prev) => [res.data.job, ...prev]);
-        showToast(`Added: ${res.data.job.company} — ${res.data.job.jobTitle}`);
+        addToast(`Successfully added: ${res.data.job.company}`);
       }
       setShowModal(false);
       setEditJob(null);
       fetchAll();
     } catch (err) {
-      showToast(err.response?.data?.message || 'Failed to save', 'error');
+      addToast(err.response?.data?.message || 'Failed to save application', 'error');
     }
   };
 
   const handleDelete = async (id) => {
-    if (!window.confirm('Delete this application?')) return;
+    if (!window.confirm('Are you sure you want to delete this application?')) return;
     try {
       await deleteJob(id);
       setJobs((prev) => prev.filter((j) => j._id !== id));
       fetchAll();
-      showToast('Application deleted');
+      addToast('Application deleted successfully.');
     } catch {
-      showToast('Failed to delete', 'error');
+      addToast('Failed to delete application', 'error');
     }
   };
 
@@ -684,9 +621,9 @@ const Jobs = () => {
       const res = await updateJobStatus(id, status);
       setJobs((prev) => prev.map((j) => j._id === id ? res.data.job : j));
       fetchAll();
-      showToast(`Moved to ${status}`);
+      addToast(`Application moved to ${status}`);
     } catch {
-      showToast('Failed to update status', 'error');
+      addToast('Failed to update pipeline stage', 'error');
     }
   };
 
@@ -701,7 +638,7 @@ const Jobs = () => {
     return matchSearch && matchStatus && matchPriority;
   });
 
-  // Filtered pipeline for kanban
+  // Filtered pipeline for kanban columns
   const filteredPipeline = {};
   PIPELINE_STAGES.forEach((s) => {
     filteredPipeline[s] = (pipeline[s] || []).filter((j) => {
@@ -711,167 +648,226 @@ const Jobs = () => {
     });
   });
 
-  return (
-    <div>
-      <Toast toast={toast} />
-
-      {/* Header */}
-      <div className="d-flex flex-column flex-md-row justify-content-between align-items-start align-items-md-center mb-4 gap-3">
+  // Setup list view columns configuration for DataTable
+  const dataTableColumns = [
+    {
+      key: 'company',
+      label: 'Company',
+      sortable: true,
+      render: (row) => (
         <div>
-          <h1 className="fw-bold text-gradient m-0">Job Tracker</h1>
-          <p className="text-color-secondary mb-0">Track every application through your hiring pipeline</p>
+          <span className="fw-semibold text-color-primary">{row.company}</span>
+          {row.industry && <span className="d-block text-color-muted small" style={{ fontSize: '0.72rem' }}>{row.industry}</span>}
         </div>
-        <div className="d-flex gap-2">
-          {/* View Toggle */}
-          <div className="d-flex rounded-3 overflow-hidden" style={{ border: '1px solid rgba(255,255,255,0.12)' }}>
-            {[['kanban', 'bi-kanban'], ['list', 'bi-list-ul']].map(([v, icon]) => (
-              <button
-                key={v}
-                className="btn btn-sm px-3"
-                style={{
-                  background: view === v ? 'var(--accent-gradient)' : 'transparent',
-                  color: view === v ? 'white' : 'var(--text-muted)',
-                  border: 'none',
-                  borderRadius: 0,
-                }}
-                onClick={() => setView(v)}
-              >
-                <i className={`bi ${icon} me-1`}></i>
-                <span className="d-none d-sm-inline text-capitalize">{v}</span>
-              </button>
-            ))}
-          </div>
-          <button
-            className="btn fw-semibold d-flex align-items-center gap-2"
-            onClick={openAdd}
-            style={{ background: 'var(--accent-gradient)', border: 'none', color: 'white', borderRadius: '10px' }}
+      )
+    },
+    {
+      key: 'jobTitle',
+      label: 'Job Title',
+      sortable: true,
+      render: (row) => (
+        <div>
+          <span className="text-color-primary">{row.jobTitle}</span>
+          {row.location && <span className="d-block text-color-muted small" style={{ fontSize: '0.72rem' }}><i className="bi bi-geo-alt me-0.5"></i>{row.location}</span>}
+        </div>
+      )
+    },
+    {
+      key: 'status',
+      label: 'Stage',
+      sortable: true,
+      render: (row) => <StatusBadge status={row.status} />
+    },
+    {
+      key: 'priority',
+      label: 'Priority',
+      sortable: true,
+      render: (row) => <PriorityBadge priority={row.priority} />
+    },
+    {
+      key: 'salary',
+      label: 'Salary',
+      render: (row) => <span className="text-color-secondary small">{fmtSalary(row.salaryMin, row.salaryMax, row.salaryCurrency) || '—'}</span>
+    },
+    {
+      key: 'platform',
+      label: 'Platform',
+      sortable: true,
+      render: (row) => <span className="text-color-muted small">{row.platform || '—'}</span>
+    },
+    {
+      key: 'appliedDate',
+      label: 'Applied',
+      sortable: true,
+      render: (row) => <span className="text-color-muted small">{fmtDate(row.appliedDate)}</span>
+    },
+    {
+      key: 'actions',
+      label: 'Actions',
+      headerStyle: { textAlign: 'right' },
+      style: { textAlign: 'right' },
+      render: (row) => (
+        <div className="d-flex gap-1 justify-content-end align-items-center">
+          <button className="btn btn-sm btn-outline-secondary p-1 border-0" title="Edit" onClick={() => openEdit(row)}>
+            <i className="bi bi-pencil" style={{ fontSize: '0.8rem' }}></i>
+          </button>
+          
+          <select
+            className="form-select form-select-sm border-theme text-color-secondary p-1.5"
+            value={row.status}
+            onChange={(e) => handleStatusChange(row._id, e.target.value)}
+            style={{ width: '100px', fontSize: '0.72rem', height: '28px' }}
           >
-            <i className="bi bi-plus-lg"></i>
-            <span className="d-none d-sm-inline">Add Application</span>
+            {PIPELINE_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
+          </select>
+          
+          <button className="btn btn-sm btn-outline-danger p-1 border-0" title="Delete" onClick={() => handleDelete(row._id)}>
+            <i className="bi bi-trash" style={{ fontSize: '0.8rem' }}></i>
           </button>
         </div>
+      )
+    }
+  ];
+
+  // Header quick actions button nodes
+  const headerActions = (
+    <>
+      <div className="btn-group border border-theme rounded-3 overflow-hidden p-0.5 bg-body-tertiary" style={{ height: '34px' }}>
+        {[
+          { v: 'kanban', icon: 'bi-kanban' },
+          { v: 'list', icon: 'bi-list-ul' }
+        ].map((btn) => (
+          <button
+            key={btn.v}
+            type="button"
+            className={`btn btn-sm px-2.5 py-0.5 border-0 d-flex align-items-center gap-1.5 ${view === btn.v ? 'bg-body border border-theme shadow-sm text-primary fw-semibold' : 'text-color-muted bg-transparent'}`}
+            style={{ fontSize: '0.75rem', borderRadius: '4px' }}
+            onClick={() => setView(btn.v)}
+          >
+            <i className={`bi ${btn.icon}`}></i>
+            <span className="d-none d-sm-inline text-capitalize">{btn.v}</span>
+          </button>
+        ))}
       </div>
+      
+      <button 
+        className="btn btn-sm btn-primary d-flex align-items-center gap-2" 
+        onClick={openAdd}
+      >
+        <i className="bi bi-plus-lg"></i>
+        <span>Add Application</span>
+      </button>
+    </>
+  );
 
-      {/* Stats */}
-      <StatsBar stats={stats} />
+  return (
+    <div>
+      {/* Page Header */}
+      <PageHeader 
+        title="Job Tracker" 
+        subtitle="Track every application through your hiring pipeline" 
+        actions={headerActions}
+        breadcrumbs={[{ label: 'Dashboard', path: '/' }, { label: 'Job Tracker' }]}
+      />
 
-      {/* Filters */}
-      <div className="d-flex gap-2 mb-4 flex-wrap">
-        <div className="position-relative flex-grow-1" style={{ minWidth: '180px', maxWidth: '300px' }}>
-          <i className="bi bi-search position-absolute text-color-muted" style={{ left: '12px', top: '50%', transform: 'translateY(-50%)', fontSize: '0.85rem' }}></i>
+      {/* Stats Bar */}
+      {stats && (
+        <div className="row g-3 mb-4">
+          {[
+            { label: 'Total Tracked', value: stats.total, icon: 'bi-briefcase', color: 'var(--accent-color)' },
+            { label: 'Interviews Scheduled', value: stats.interviews, icon: 'bi-people', color: '#a855f7' },
+            { label: 'Offers Received', value: stats.offers, icon: 'bi-award', color: 'var(--bs-success)' },
+            { label: 'Rejections Logged', value: stats.rejected, icon: 'bi-x-circle', color: '#6b7280' },
+          ].map((item, i) => (
+            <div key={i} className="col-6 col-md-3">
+              <StatCard {...item} />
+            </div>
+          ))}
+        </div>
+      )}
+
+      {/* Filters bar */}
+      <div className="d-flex gap-2 mb-4 flex-wrap align-items-center">
+        <div className="input-group input-group-sm flex-grow-1" style={{ maxWidth: '300px' }}>
+          <span className="input-group-text bg-transparent border-theme text-color-muted">
+            <i className="bi bi-search" style={{ fontSize: '0.8rem' }}></i>
+          </span>
           <input
             type="text"
-            className="form-control bg-transparent border-theme text-color-primary ps-5"
+            className="form-control form-glass"
             placeholder="Search company or title..."
             value={search}
             onChange={(e) => setSearch(e.target.value)}
-            style={{ '--bs-border-color': 'rgba(255,255,255,0.15)' }}
           />
         </div>
+        
         <select
-          className="form-select bg-transparent border-theme text-color-secondary"
+          className="form-select form-select-sm form-glass"
           value={filterStatus}
           onChange={(e) => setFilterStatus(e.target.value)}
-          style={{ maxWidth: '150px', borderColor: 'rgba(255,255,255,0.15)' }}
+          style={{ width: '130px', height: '31px' }}
         >
-          <option value="" style={{ background: '#1a1a2e' }}>All Stages</option>
-          {PIPELINE_STAGES.map((s) => <option key={s} value={s} style={{ background: '#1a1a2e' }}>{s}</option>)}
+          <option value="">All Stages</option>
+          {PIPELINE_STAGES.map((s) => <option key={s} value={s}>{s}</option>)}
         </select>
+        
         <select
-          className="form-select bg-transparent border-theme text-color-secondary"
+          className="form-select form-select-sm form-glass"
           value={filterPriority}
           onChange={(e) => setFilterPriority(e.target.value)}
-          style={{ maxWidth: '130px', borderColor: 'rgba(255,255,255,0.15)' }}
+          style={{ width: '120px', height: '31px' }}
         >
-          <option value="" style={{ background: '#1a1a2e' }}>All Priority</option>
-          {PRIORITY_LEVELS.map((p) => <option key={p} value={p} style={{ background: '#1a1a2e' }}>{p}</option>)}
+          <option value="">All Priorities</option>
+          {PRIORITY_LEVELS.map((p) => <option key={p} value={p}>{p}</option>)}
         </select>
       </div>
 
-      {/* Content */}
+      {/* Content Area */}
       {loading ? (
-        <div className="text-center py-5">
-          <div className="spinner-border" style={{ color: 'var(--accent-color)', width: '2.5rem', height: '2.5rem' }} role="status"></div>
-          <p className="text-color-muted mt-3 small">Loading your applications...</p>
+        <div className="d-flex flex-column align-items-center justify-content-center spinner-container py-5">
+          <div className="career-spinner mb-3" />
+          <p className="text-color-muted small">Loading applications...</p>
         </div>
       ) : jobs.length === 0 ? (
-        <div className="card glass-card text-center py-5">
-          <i className="bi bi-briefcase fs-1 text-color-muted d-block mb-3"></i>
-          <h5 className="text-color-secondary fw-semibold">No applications yet</h5>
-          <p className="text-color-muted small mb-4">Start tracking your job hunt. Add your first application to begin.</p>
-          <button
-            className="btn fw-semibold mx-auto"
-            style={{ background: 'var(--accent-gradient)', border: 'none', color: 'white', borderRadius: '10px', width: 'fit-content', padding: '10px 28px' }}
-            onClick={openAdd}
-          >
-            <i className="bi bi-plus-lg me-2"></i>Add Your First Application
-          </button>
-        </div>
+        <EmptyState 
+          icon="bi-briefcase" 
+          title="No applications tracked yet" 
+          message="Start tracking your job search by adding your very first application." 
+          actionLabel="Add Application" 
+          onAction={openAdd}
+        />
       ) : view === 'kanban' ? (
-        /* ── KANBAN VIEW ── */
-        <div>
+        /* Kanban View */
+        <div className="row g-4 pb-3" style={{ overflowX: 'auto', flexWrap: 'nowrap' }}>
           {KANBAN_GROUPS.map((group) => (
-            <div key={group.label} className="mb-5">
-              <div className="d-flex align-items-center gap-3 mb-3">
-                <h6 className="text-color-muted fw-semibold text-uppercase m-0" style={{ fontSize: '0.75rem', letterSpacing: '0.1em' }}>{group.label}</h6>
-                <div style={{ flex: 1, height: '1px', background: 'rgba(255,255,255,0.06)' }}></div>
-                <span className="text-color-muted" style={{ fontSize: '0.75rem' }}>
-                  {group.stages.reduce((s, st) => s + (filteredPipeline[st]?.length || 0), 0)} total
-                </span>
-              </div>
-              <div className="d-flex gap-4 pb-2" style={{ overflowX: 'auto', scrollbarWidth: 'thin' }}>
-                {group.stages.map((stage) => (
-                  <KanbanColumn
-                    key={stage}
-                    stage={stage}
-                    jobs={filteredPipeline[stage] || []}
-                    onEdit={openEdit}
-                    onDelete={handleDelete}
-                    onStatusChange={handleStatusChange}
-                    stages={PIPELINE_STAGES}
-                  />
-                ))}
-              </div>
+            <div key={group.label} className="col-auto d-flex gap-4">
+              {group.stages.map((stage) => (
+                <KanbanColumn
+                  key={stage}
+                  stage={stage}
+                  jobs={filteredPipeline[stage] || []}
+                  onEdit={openEdit}
+                  onDelete={handleDelete}
+                  onStatusChange={handleStatusChange}
+                  stages={PIPELINE_STAGES}
+                />
+              ))}
             </div>
           ))}
         </div>
       ) : (
-        /* ── LIST VIEW ── */
-        <div className="card glass-card" style={{ padding: 0, overflow: 'hidden' }}>
-          <div style={{ overflowX: 'auto' }}>
-            <table className="w-100" style={{ borderCollapse: 'collapse' }}>
-              <thead>
-                <tr style={{ borderBottom: '1px solid rgba(255,255,255,0.08)' }}>
-                  {['Company', 'Job Title', 'Stage', 'Priority', 'Salary', 'Platform', 'Applied', 'Actions'].map((h) => (
-                    <th key={h} className="text-color-muted fw-semibold px-3 py-3" style={{ fontSize: '0.75rem', textTransform: 'uppercase', letterSpacing: '0.05em', whiteSpace: 'nowrap', textAlign: 'left' }}>{h}</th>
-                  ))}
-                </tr>
-              </thead>
-              <tbody>
-                {filteredJobs.length === 0 ? (
-                  <tr>
-                    <td colSpan="8" className="text-center py-5 text-color-muted">No applications match your filters.</td>
-                  </tr>
-                ) : (
-                  filteredJobs.map((job) => (
-                    <ListRow key={job._id} job={job} onEdit={openEdit} onDelete={handleDelete} onStatusChange={handleStatusChange} />
-                  ))
-                )}
-              </tbody>
-            </table>
-          </div>
-          {filteredJobs.length > 0 && (
-            <div className="d-flex justify-content-between align-items-center px-4 py-3" style={{ borderTop: '1px solid rgba(255,255,255,0.06)' }}>
-              <span className="text-color-muted small">{filteredJobs.length} application{filteredJobs.length !== 1 ? 's' : ''}</span>
-              <button className="btn btn-sm btn-link text-color-muted text-decoration-none" onClick={openAdd}>
-                <i className="bi bi-plus me-1"></i>Add Application
-              </button>
-            </div>
-          )}
-        </div>
+        /* List View (DataTable) */
+        <DataTable
+          columns={dataTableColumns}
+          data={filteredJobs}
+          loading={loading}
+          rowsPerPage={10}
+          defaultSortKey="appliedDate"
+          defaultSortDirection="desc"
+        />
       )}
 
-      {/* Modal */}
+      {/* Modal Dialog Form */}
       {showModal && (
         <JobFormModal
           job={editJob}
@@ -879,11 +875,6 @@ const Jobs = () => {
           onSave={handleSave}
         />
       )}
-
-      <style>{`
-        @keyframes slideIn { from { opacity: 0; transform: translateX(20px); } to { opacity: 1; transform: translateX(0); } }
-        .border-theme { border-color: rgba(255,255,255,0.15) !important; }
-      `}</style>
     </div>
   );
 };

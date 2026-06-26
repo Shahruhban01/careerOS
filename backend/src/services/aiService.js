@@ -26,7 +26,7 @@ export const generateText = async (prompt, systemInstruction = '') => {
   }
 
   try {
-    const modelName = process.env.GEMINI_MODEL || 'gemini-2.0-flash';
+    const modelName = process.env.GEMINI_MODEL || 'gemini-3.1-flash-lite';
     const model = instance.getGenerativeModel({
       model: modelName,
       systemInstruction: systemInstruction || undefined,

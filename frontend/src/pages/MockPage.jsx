@@ -1,19 +1,21 @@
 import React from 'react';
+import PageHeader from '../components/PageHeader.jsx';
+import EmptyState from '../components/EmptyState.jsx';
 
 const MockPage = ({ title, phase }) => {
   return (
-    <div className="card glass-card text-center p-5 my-4">
-      <div className="mb-4">
-        <i className="bi bi-cone-striped text-warning animate-bounce" style={{ fontSize: '4rem' }}></i>
-      </div>
-      <h2 className="fw-bold text-gradient mb-2">{title}</h2>
-      <p className="text-color-secondary mb-4">
-        This view is scheduled to be implemented in <strong>{phase}</strong> of the CareerOS development roadmap.
-      </p>
-      <div className="d-flex justify-content-center">
-        <span className="badge glass-panel border-theme text-color-primary px-3 py-2">
-          Status: In Design Backlog
-        </span>
+    <div>
+      <PageHeader 
+        title={title} 
+        subtitle="This module is currently in the design backlog."
+        breadcrumbs={[{ label: 'Dashboard', path: '/' }, { label: title }]}
+      />
+      <div className="py-4">
+        <EmptyState
+          icon="bi-cone-striped"
+          title={`${title} Coming Soon`}
+          message={`This view is scheduled for implementation in ${phase} of the CareerOS development roadmap.`}
+        />
       </div>
     </div>
   );
