@@ -1,0 +1,14 @@
+node_modules
+.env
+.env.example
+.env.local
+.env.development.local
+.env.test.local
+.env.production.local
+*.log
+PRD.md
+package-lock.json
+frontend/node_modules
+frontend/package-lock.json
+backend/node_modules
+backend/package-lock.json
